@@ -441,8 +441,11 @@
 
     /*
       The push. Spices either side of the open one are nudged outward a few
-      pixels, less the further away they are, and spring back when it moves
-      on - so a sweep sends a small ripple along the row. Transform only:
+      pixels, less the further away they are, then let go - so each change
+      sends a small ripple along the row and the row settles back evenly
+      spaced. It used to hold the nudge for as long as a spice was open,
+      which left the gaps permanently uneven: wide next to the open spice,
+      squeezed further out. Transform only:
       it moves what you see without moving the layout, so the row's spacing
       and the brush's hit areas stay exactly where the width rules put them.
       The nudge is small enough that the circle under the cursor is always
@@ -452,7 +455,12 @@
     const wide = window.matchMedia('(min-width: 750px)');
     const list = Array.from(buttons);
 
+    const RELEASE_MS = 140;
+    let releaseTimer = 0;
+
     const push = (at) => {
+      clearTimeout(releaseTimer);
+      releaseTimer = setTimeout(() => list.forEach((b) => (b.style.transform = '')), RELEASE_MS);
       list.forEach((b, i) => {
         if (!wide.matches) {
           b.style.transform = '';
@@ -580,8 +588,6 @@
       });
     });
 
-    push(Math.max(0, list.findIndex((b) => b.classList.contains('is-active'))));
-    wide.addEventListener?.('change', () => push(list.findIndex((b) => b.classList.contains('is-active'))));
 
     /*
       The spice you land on gets the same treatment as the ones you click,
@@ -1770,6 +1776,16 @@
       display: none;
     }
 
+    /* Hovering the spice that's already open: it swells by about 2px and
+       settles back, an acknowledgement that it is the one you're on.
+       Animated on the separate scale property so it composes with the
+       push's transform instead of fighting it. */
+    @media (hover: hover) {
+      .ingredient-spotlight__button.is-active:hover {
+        animation: kcc-ing-pulse 0.45s cubic-bezier(0.33, 1, 0.68, 1);
+      }
+    }
+
     .ingredient-spotlight__button > *,
     .ingredient-spotlight__button:hover > * {
       transform: none;
@@ -1777,9 +1793,24 @@
     }
   }
 
+  @keyframes kcc-ing-pulse {
+    0%,
+    100% {
+      scale: 1;
+    }
+
+    40% {
+      scale: 1.028;
+    }
+  }
+
   @media screen and (min-width: 750px) and (prefers-reduced-motion: reduce) {
     .ingredient-spotlight__button {
       transition: none;
+    }
+
+    .ingredient-spotlight__button.is-active:hover {
+      animation: none;
     }
   }
 
