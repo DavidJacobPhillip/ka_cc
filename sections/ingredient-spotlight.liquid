@@ -498,7 +498,12 @@
     list.forEach((b) => b.addEventListener('pointerleave', () => b.classList.remove('is-fresh')));
 
     const select = (button) => {
+      /* Selecting ends any brush in progress. Clearing the settle timer
+         without this left the section marked as brushing for good - a click
+         landing inside a brush's settle window did exactly that - and every
+         drawing sat frozen mid-stroke until the next brush. */
       clearTimeout(settleTimer);
+      root.classList.remove('is-brushing');
       const index = button.getAttribute('data-spice-button');
       list.forEach((b) => b.setAttribute('aria-selected', b === button ? 'true' : 'false'));
       panels.forEach((panel) => {
@@ -602,6 +607,28 @@
           and a slow sweep could step back a spice (4, 3, 4).
         */
         const rowBox = row.getBoundingClientRect();
+
+        /*
+          At rest, no anticipation. Once a spice has settled and its panel
+          is up, the reach and the lead are switched off: the next spice
+          opens only when the pointer is actually inside its circle. A
+          person reading the panel nudges the mouse, and with the sweep's
+          generous reach that nudge kept opening the neighbour. The first
+          real touch starts a brush, and the anticipation comes back for
+          the rest of it.
+        */
+        if (!root.classList.contains('is-brushing')) {
+          const hit = list.find((b) => {
+            if (b.classList.contains('is-active')) return false;
+            const rad = b.offsetWidth / 2;
+            const cx = rowBox.left + b.offsetLeft - row.offsetLeft + rad;
+            const cy = rowBox.top + b.offsetTop - row.offsetTop + b.offsetHeight / 2;
+            return Math.hypot(e.clientX - cx, e.clientY - cy) <= rad;
+          });
+          if (hit) brushTo(hit);
+          return;
+        }
+
         list.forEach((b) => {
           const left = rowBox.left + b.offsetLeft - row.offsetLeft;
           const r = { left, width: b.offsetWidth };
@@ -1603,6 +1630,7 @@
 
   /* Parked while the section is off screen - a clip-path loop nobody can see
      is pure battery. */
+  .ingredient-spotlight__panel:not(.is-active) .ingredient-spotlight__drawing [data-kcc-sketch],
   .ingredient-spotlight.is-paused .ingredient-spotlight__drawing [data-kcc-sketch],
   .ingredient-spotlight.is-brushing .ingredient-spotlight__drawing [data-kcc-sketch] {
     animation-play-state: paused;

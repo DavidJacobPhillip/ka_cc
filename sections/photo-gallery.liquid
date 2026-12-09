@@ -82,7 +82,7 @@
                         alt="{{ block.settings.image.alt | escape }}"
                         width="{{ block.settings.image.width }}"
                         height="{{ block.settings.image.height }}"
-                        loading="lazy"
+                        loading="{% if forloop.index <= 3 %}eager{% else %}lazy{% endif %}"
                       >
                     {%- else -%}
                       <div class="photo-gallery__placeholder">
@@ -198,6 +198,7 @@
     let visible = true;
     let last = 0;
     let frame = 0;
+    let ramp = 0;
 
     /* Deliberately no pause on hover: the cursor often rests over a
        full-width strip without anyone meaning to stop it, and having it
@@ -212,7 +213,9 @@
       const dt = last ? Math.min((now - last) / 1000, 0.1) : 0;
       last = now;
       if (dragging || focused || !visible || reduceMotion.matches) return;
-      pos += SPEED * dt;
+      // Eases up to speed over the first second rather than lurching off.
+      ramp = Math.min(1, ramp + dt);
+      pos += SPEED * dt * (ramp * ramp * (3 - 2 * ramp));
       if (loopWidth && pos >= loopWidth) pos -= loopWidth;
       scroller.scrollLeft = pos;
     };
@@ -258,7 +261,11 @@
           img.addEventListener('load', done, { once: true });
           img.addEventListener('error', done, { once: true });
         }))),
-        new Promise((done) => setTimeout(done, 4000)),
+        // Short: the strip now sits high on the page, and a strip that
+        // stands still for seconds when it comes into view reads as broken.
+        // The first photos of each row load eagerly, so they're usually
+        // already in by the time this would matter.
+        new Promise((done) => setTimeout(done, 700)),
       ]);
     };
 

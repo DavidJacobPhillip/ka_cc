@@ -639,7 +639,7 @@
         "heading": "Many languages. One first sound.",
         "body": "<p>South Asia's languages aren't dialects of one another. Many come from entirely different families, with their own scripts and their own histories.</p><p>But nearly every one of them teaches the alphabet the same way. The vowels come first, then the consonants: <em>ka, kha, ga, gha</em>. For most of us, <em>ka</em> was the first letter we ever learned.</p><p>So we named the company after the sound we all started with. It's the ring around the cup in our logo, and the letters running down the side of this page.</p>",
         "show_languages": true,
-        "first_language": "malayalam",
+        "first_language": "english",
         "show_glyphs": false,
         "glyph_alt": "The letter ka, written in thirteen South Asian scripts",
         "caption": "\"Ka\", in thirteen South Asian scripts. The same sound, and almost nothing in common.",
