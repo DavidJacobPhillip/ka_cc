@@ -416,53 +416,87 @@
     };
 
     /*
-      The sketch animation waits until the pointer settles on a spice.
+      Two halves to opening a spice, and a brush only does the first.
 
-      Building a drawing blocks the page for 100-240ms (parse the SVG, then
-      getBBox on every path to sort them by size), and a brush across the row
-      opens nine spices in about a second - so building one per spice froze
-      the sweep nine times, and that was the choppiness. While brushing, the
-      panel shows the plain <img> of the drawing, which swaps instantly and
-      looks identical at rest; the live sketch is built once you stop.
-      Clicks and taps don't wait.
+      highlight() is the row: which circle is big and green, and the push on
+      its neighbours. It is cheap (a few ms of style work) and follows the
+      cursor exactly, so a sweep feels alive.
+
+      select() is everything above the row: the name, the benefits, the
+      drawing, and later its sketch animation. That is the expensive half,
+      and a sweep that swapped it nine times in a second was paying for eight
+      panels nobody read. So a brush only highlights; the panel follows once
+      the pointer has rested on one spice for SETTLE_MS. A click or a tap
+      does both at once - nobody clicks a spice they don't want to read.
+
+      The sketch is built after the panel's cross-fade, not with it: building
+      one blocks the page for 100-240ms (parse the SVG, getBBox on every
+      path), and doing that in the same frame as the swap would freeze the
+      fade. The plain <img> is showing in the meantime and looks identical.
     */
-    const SETTLE_MS = 260;
+    const SETTLE_MS = 250;
+    const SKETCH_AFTER_MS = 220;
     let settleTimer = 0;
+    let sketchTimer = 0;
 
-    const open = (button, brushed = false) => {
-        if (button.classList.contains('is-active')) return;
-        const index = button.getAttribute('data-spice-button');
+    /*
+      The push. Spices either side of the open one are nudged outward a few
+      pixels, less the further away they are, and spring back when it moves
+      on - so a sweep sends a small ripple along the row. Transform only:
+      it moves what you see without moving the layout, so the row's spacing
+      and the brush's hit areas stay exactly where the width rules put them.
+      The nudge is small enough that the circle under the cursor is always
+      still under it. Desktop only; the phone row doesn't move.
+    */
+    const PUSH = [0, 7, 3.5, 1.5];
+    const wide = window.matchMedia('(min-width: 750px)');
+    const list = Array.from(buttons);
 
-        buttons.forEach((otherButton) => {
-          const isActive = otherButton === button;
-          otherButton.classList.toggle('is-active', isActive);
-          otherButton.setAttribute('aria-selected', isActive ? 'true' : 'false');
-        });
+    const push = (at) => {
+      list.forEach((b, i) => {
+        if (!wide.matches) {
+          b.style.transform = '';
+          return;
+        }
+        const d = i - at;
+        const px = (PUSH[Math.abs(d)] || 0) * Math.sign(d);
+        b.style.transform = px ? `translateX(${px}px)` : '';
+      });
+    };
 
-        panels.forEach((panel) => {
-          const isActive = panel.getAttribute('data-spice-panel') === index;
-          panel.classList.toggle('is-active', isActive);
-          /*
-            inert, not hidden. Both take the panel out of the tab order and
-            the accessibility tree, but toggling hidden (or aria-hidden) made
-            the browser restyle ~4,300 elements per switch - 20ms, measured,
-            because the theme has global :has() rules that watch those
-            attributes. inert costs a fifth of that, which is the difference
-            between a brush across the row holding 60fps and dropping frames.
-            Which panel shows is the class; inert only does the a11y half.
-          */
-          panel.inert = !isActive;
-          if (isActive) {
-            clearTimeout(settleTimer);
-            if (brushed) settleTimer = setTimeout(() => drawPanel(panel), SETTLE_MS);
-            else drawPanel(panel);
-          }
-        });
+    const highlight = (button) => {
+      if (button.classList.contains('is-active')) return;
+      list.forEach((b) => b.classList.toggle('is-active', b === button));
+      push(list.indexOf(button));
+    };
+
+    const select = (button) => {
+      clearTimeout(settleTimer);
+      const index = button.getAttribute('data-spice-button');
+      list.forEach((b) => b.setAttribute('aria-selected', b === button ? 'true' : 'false'));
+      panels.forEach((panel) => {
+        const isActive = panel.getAttribute('data-spice-panel') === index;
+        if (panel.classList.contains('is-active') === isActive) return;
+        panel.classList.toggle('is-active', isActive);
+        /*
+          inert, not hidden. Both take the panel out of the tab order and
+          the accessibility tree, but toggling hidden (or aria-hidden) made
+          the browser restyle ~4,300 elements per switch - 20ms, measured,
+          because the theme has global :has() rules that watch those
+          attributes. inert costs a fifth of that. Which panel shows is the
+          class; inert only does the a11y half.
+        */
+        panel.inert = !isActive;
+        if (isActive) {
+          clearTimeout(sketchTimer);
+          sketchTimer = setTimeout(() => drawPanel(panel), SKETCH_AFTER_MS);
+        }
+      });
     };
 
     /*
-      On a desktop, brushing the mouse along the row opens each spice as it
-      passes - no aiming and clicking at a 4rem circle. Mouse only: a touch
+      On a desktop, brushing the mouse along the row highlights each spice
+      as it passes, and the panel follows when it stops. Mouse only: a touch
       fires pointerenter too, just before its click, and a pen hovering over
       a tablet is not a sweep. Click still works everywhere, and is what the
       keyboard uses.
@@ -472,11 +506,20 @@
       around the cursor - see the desktop rule in the stylesheet.
     */
     buttons.forEach((button) => {
-      button.addEventListener('click', () => open(button));
+      button.addEventListener('click', () => {
+        highlight(button);
+        select(button);
+      });
       button.addEventListener('pointerenter', (e) => {
-        if (e.pointerType === 'mouse') open(button, true);
+        if (e.pointerType !== 'mouse') return;
+        highlight(button);
+        clearTimeout(settleTimer);
+        settleTimer = setTimeout(() => select(button), SETTLE_MS);
       });
     });
+
+    push(Math.max(0, list.findIndex((b) => b.classList.contains('is-active'))));
+    wide.addEventListener?.('change', () => push(list.findIndex((b) => b.classList.contains('is-active'))));
 
     /*
       The spice you land on gets the same treatment as the ones you click,
@@ -1627,9 +1670,15 @@
       width: 3rem;
       height: 3rem;
       border: 1.5px solid var(--color-primary, currentColor);
+      /* A little overshoot on the size and the push, so the open spice
+         swells slightly past its size and settles, and its neighbours get
+         shoved and bounce back - the "pushing" look. The growing and the
+         shrinking spice run the same curve in opposite directions, so the
+         row's total width still holds steady through the overshoot. */
       transition:
-        width 0.3s cubic-bezier(0.22, 1, 0.36, 1),
-        height 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+        width 0.42s cubic-bezier(0.34, 1.45, 0.64, 1),
+        height 0.42s cubic-bezier(0.34, 1.45, 0.64, 1),
+        transform 0.55s cubic-bezier(0.34, 1.6, 0.64, 1),
         border-color 0.15s ease,
         border-width 0.15s ease;
     }
