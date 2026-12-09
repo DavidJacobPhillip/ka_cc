@@ -72,6 +72,36 @@
     </div>
 
     {%- comment -%}
+      Three hand-drawn arrows pointing at the review, the way you'd scribble
+      round a quote you wanted someone to read. They are positioned by the
+      script, not by CSS: the quotes vary from one line to three, so an arrow
+      parked at a fixed spot would point at empty space half the time. Each
+      one knows where on its own artwork the tip is (data-tip, as fractions
+      of its box) and which corner of the text it aims for (data-aim), and the
+      script measures the lines actually set and moves the arrow so the tip
+      lands there. When the review changes they glide to the new one.
+
+      pathLength="1" on every stroke so the draw-on can be written once in
+      CSS without knowing how long any path really is.
+    {%- endcomment -%}
+    {%- if reviews.size > 0 -%}
+      <div class="review-quote__arrows" aria-hidden="true">
+        <svg class="review-quote__arrow review-quote__arrow--a" data-rq-arrow data-aim="start" data-tip="0.929,0.778" viewBox="0 0 140 90" fill="none">
+          <path pathLength="1" d="M6 12 C 30 4, 52 10, 50 30 C 48 46, 28 44, 32 32 C 36 20, 62 26, 78 42 C 94 58, 110 66, 130 70" />
+          <path pathLength="1" class="review-quote__head" d="M119.5 60.8 L130 70 L116.7 74.5" />
+        </svg>
+        <svg class="review-quote__arrow review-quote__arrow--c" data-rq-arrow data-aim="top" data-tip="0.12,0.889" viewBox="0 0 100 90" fill="none">
+          <path pathLength="1" d="M92 6 C 70 0, 56 18, 70 28 C 84 38, 70 56, 48 54 C 34 53, 22 62, 12 80" />
+          <path pathLength="1" class="review-quote__head" d="M11.8 67 L12 80 L23.1 73.3" />
+        </svg>
+        <svg class="review-quote__arrow review-quote__arrow--b" data-rq-arrow data-aim="end" data-tip="0.117,0.2" viewBox="0 0 120 100" fill="none">
+          <path pathLength="1" d="M114 92 C 104 76, 90 92, 82 76 C 74 60, 62 74, 52 58 C 44 46, 30 50, 14 20" />
+          <path pathLength="1" class="review-quote__head" d="M25.9 27.4 L14 20 L13.5 34" />
+        </svg>
+      </div>
+    {%- endif -%}
+
+    {%- comment -%}
       No visible control. The wave above the band carries the invitation now,
       set along the inside of the curve, so a button under the quote would be
       saying the same thing a second time.
@@ -136,14 +166,6 @@
       const fitAll = () => items.forEach((item) => fitOne(item.querySelector('[data-rq-quote]')));
 
       let frame = 0;
-      const refit = () => {
-        cancelAnimationFrame(frame);
-        frame = requestAnimationFrame(fitAll);
-      };
-
-      if (document.fonts && document.fonts.ready) document.fonts.ready.then(refit);
-      refit();
-      window.addEventListener('resize', refit);
 
       /*
         Straight through, in the order they are written. These are a bit, and
@@ -151,33 +173,127 @@
         about a real job is the punchline. Shuffling threw that away.
       */
       let at = 0;
+
+      /*
+        Aim the arrows at whichever review is showing.
+
+        A Range over the quote gives one rect per line as it is actually set,
+        which is the only honest answer to "where does the text start and
+        end" once text-wrap: balance and the fitting have both had a go.
+        Coordinates are relative to .review-quote__inner, which the arrows
+        are positioned against.
+
+        start: just left of the first line, at its middle.
+        top:   above the right end of the first line.
+        end:   just right of the last line, below its middle.
+      */
+      const inner = root.querySelector('.review-quote__inner');
+      const arrows = Array.from(root.querySelectorAll('[data-rq-arrow]'));
+
+      const aim = () => {
+        if (!inner || !arrows.length) return;
+        const quote = items[at].querySelector('[data-rq-quote]');
+        const range = document.createRange();
+        range.selectNodeContents(quote);
+        const lines = Array.from(range.getClientRects()).filter((r) => r.width > 1 && r.height > 1);
+        if (!lines.length) return;
+        const box = inner.getBoundingClientRect();
+        const first = lines[0];
+        const last = lines[lines.length - 1];
+        const left = Math.min(...lines.map((r) => r.left)) - box.left;
+        const right = Math.max(...lines.map((r) => r.right)) - box.left;
+        const top = first.top - box.top;
+        const gap = Math.max(8, first.height * 0.18);
+
+        const targets = {
+          start: [left - gap, top + first.height * 0.5],
+          top: [first.right - box.left - first.width * 0.12, top - gap * 0.4],
+          end: [right + gap, last.top - box.top + last.height * 0.62],
+        };
+
+        arrows.forEach((arrow) => {
+          const target = targets[arrow.dataset.aim];
+          if (!target) return;
+          const [tx, ty] = arrow.dataset.tip.split(',').map(Number);
+          const w = arrow.clientWidth;
+          const h = arrow.clientHeight;
+          if (!w) return;
+          const x = target[0] - tx * w;
+          const y = target[1] - ty * h;
+          arrow.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+        });
+        root.classList.add('is-aimed');
+      };
+
       const show = (step) => {
         items[at].classList.remove('is-active');
         items[at].setAttribute('aria-hidden', 'true');
         at = (at + step + items.length) % items.length;
         items[at].classList.add('is-active');
         items[at].removeAttribute('aria-hidden');
+        aim();
       };
+
+      /* After fitting, never before: the fit changes the size of the lines
+         the arrows are aimed at. */
+      const settle = () => {
+        cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(() => {
+          fitAll();
+          aim();
+        });
+      };
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(settle);
+      settle();
+      window.addEventListener('resize', settle);
+
+      /* Draw the arrows on the first time the band comes into view. */
+      if ('IntersectionObserver' in window) {
+        const io = new IntersectionObserver((entries) => {
+          if (entries.some((e) => e.isIntersecting)) {
+            root.classList.add('is-drawn');
+            io.disconnect();
+          }
+        }, { threshold: 0.5 });
+        io.observe(root);
+      } else {
+        root.classList.add('is-drawn');
+      }
 
       if (next) next.addEventListener('click', () => show(1));
 
       /*
-        The band itself is clickable too. A click that began as a drag is
-        someone selecting the quote, not asking for the next one, so the
-        pointer has to have stayed roughly still between down and up. The
-        button inside gets to handle its own click without it counting twice.
+        The whole band is the control, waves included - the wave above says
+        "click anywhere", so anywhere has to mean the curve that says it too.
+        The band is this section's wrapper plus the two wave sections either
+        side of it, found by what they contain rather than by position alone.
+
+        A click that began as a drag is someone selecting the quote, not
+        asking for the next one, so the pointer has to have stayed roughly
+        still between down and up. The button inside gets to handle its own
+        click without it counting twice.
       */
+      const section = root.closest('.shopify-section') || root;
+      const zones = [section];
+      const before = section.previousElementSibling;
+      const after = section.nextElementSibling;
+      if (before && before.querySelector('.wave-divider--reviews')) zones.push(before);
+      if (after && after.querySelector('.wave-divider--flipped')) zones.push(after);
+
       let from = null;
-      stage.addEventListener('pointerdown', (e) => {
-        from = { x: e.clientX, y: e.clientY };
-      });
-      stage.addEventListener('click', (e) => {
-        if (e.target.closest('a, button')) return;
-        if (!from) return;
-        const moved = Math.hypot(e.clientX - from.x, e.clientY - from.y);
-        from = null;
-        if (moved > 10) return;
-        show(1);
+      zones.forEach((zone) => {
+        zone.classList.add('review-quote-zone');
+        zone.addEventListener('pointerdown', (e) => {
+          from = { x: e.clientX, y: e.clientY };
+        });
+        zone.addEventListener('click', (e) => {
+          if (e.target.closest('a, button, input, select, textarea')) return;
+          if (!from) return;
+          const moved = Math.hypot(e.clientX - from.x, e.clientY - from.y);
+          from = null;
+          if (moved > 10) return;
+          show(1);
+        });
       });
     })();
   </script>
@@ -190,6 +306,11 @@
     align-items: center;
     gap: 0.75rem;
     width: 100%;
+    position: relative;
+  }
+
+  .review-quote-zone {
+    cursor: pointer;
   }
 
   /* One cell, every review in it, a height that does not depend on which one
@@ -197,18 +318,20 @@
      sits under it at its own height, and because the caption is always a name
      and a place it is always two lines. */
   .review-quote__stage {
-    --rq-quote: 5.75rem;
+    --rq-quote: 9.5rem;
 
     display: grid;
     grid-template-areas: 'review';
     width: 100%;
-    max-width: 44rem;
-    cursor: pointer;
+    max-width: 52rem;
+    margin-inline: auto;
+    padding-block: 2.5rem 0.5rem;
   }
 
   @media screen and (min-width: 750px) {
     .review-quote__stage {
-      --rq-quote: 7rem;
+      --rq-quote: 12.5rem;
+      padding-block: 3.5rem 1rem;
     }
   }
 
@@ -232,15 +355,15 @@
     block-size: var(--rq-quote);
     margin: 0;
     font-family: var(--font-heading--family);
-    font-size: 2.25rem;
-    line-height: 1.25;
+    font-size: 3rem;
+    line-height: 1.12;
     text-wrap: balance;
     color: var(--color-foreground);
   }
 
   @media screen and (min-width: 750px) {
     .review-quote__text {
-      font-size: 3rem;
+      font-size: clamp(3.75rem, 5.2vw, 5.25rem);
     }
   }
 
@@ -270,6 +393,76 @@
 
   .review-quote__place {
     opacity: 0.72;
+  }
+
+  /* The arrows. Strokes in the band's own text colour, a little under full
+     strength so they read as annotation, not as part of the review. */
+  .review-quote__arrows {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  .review-quote__arrow {
+    position: absolute;
+    top: 0;
+    left: 0;
+    overflow: visible;
+    opacity: 0;
+    color: var(--color-foreground);
+  }
+
+  .review-quote__arrow path {
+    stroke: currentColor;
+    stroke-width: 2.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+    opacity: 0.8;
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+  }
+
+  .review-quote__arrow--a { inline-size: 8.5rem; }
+  .review-quote__arrow--b { inline-size: 7rem; }
+  .review-quote__arrow--c { inline-size: 5.5rem; }
+
+  /* A phone has no margin either side of the quote to draw in, so only the
+     one from above stays. */
+  @media screen and (max-width: 749px) {
+    .review-quote__arrow--a,
+    .review-quote__arrow--b {
+      display: none;
+    }
+    .review-quote__arrow--c { inline-size: 3.75rem; }
+  }
+
+  .review-quote.is-aimed .review-quote__arrow {
+    opacity: 1;
+    transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  /* Drawn on, tail first and then the head, one arrow after another. */
+  .review-quote.is-drawn .review-quote__arrow path {
+    stroke-dashoffset: 0;
+    transition: stroke-dashoffset 700ms cubic-bezier(0.65, 0, 0.35, 1) var(--rq-delay, 0ms);
+  }
+  .review-quote.is-drawn .review-quote__arrow .review-quote__head {
+    transition-duration: 220ms;
+    transition-delay: calc(var(--rq-delay, 0ms) + 620ms);
+  }
+  .review-quote__arrow--a { --rq-delay: 0ms; }
+  .review-quote__arrow--c { --rq-delay: 180ms; }
+  .review-quote__arrow--b { --rq-delay: 360ms; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .review-quote__arrow path {
+      stroke-dashoffset: 0;
+    }
+    .review-quote.is-aimed .review-quote__arrow,
+    .review-quote.is-drawn .review-quote__arrow path {
+      transition: none;
+    }
   }
 
   /* Off screen until it is focused. Not display:none and not
