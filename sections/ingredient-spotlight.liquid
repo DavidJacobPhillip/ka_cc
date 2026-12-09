@@ -495,26 +495,88 @@
     };
 
     /*
-      On a desktop, brushing the mouse along the row highlights each spice
-      as it passes, and the panel follows when it stops. Mouse only: a touch
-      fires pointerenter too, just before its click, and a pen hovering over
-      a tablet is not a sweep. Click still works everywhere, and is what the
-      keyboard uses.
+      Brushing, with a little anticipation.
 
-      The open spice grows and pushes the others aside, but the row's total
-      width stays the same, so the spice the cursor enters always grows
-      around the cursor - see the desktop rule in the stylesheet.
+      The row, not each button, tracks the mouse. Whichever circle the
+      pointer is nearest - measured against each circle's size - is the one
+      that opens, so each spice owns the space out to about halfway across
+      the gap, and the next one opens just before the pointer reaches its
+      ring rather than only once it has crossed onto it. That is the "bigger
+      button than the visible circle", done as a territory rather than as
+      enlarged hit boxes: enlarged boxes overlap, and while the circles are
+      mid-resize the one you just left can still be under the pointer and
+      grab it straight back.
+
+      On top of that, the pointer is read slightly ahead of where it is, in
+      the direction it's moving: LEAD_MS of its current speed, capped at
+      LEAD_MAX px. A brisk sweep opens each spice a touch early; a still
+      mouse gets no lead at all, so nothing twitches at rest.
+
+      It can't flip-flop. The moment the switch happens the new one grows
+      around the pointer and the old one shrinks away from it (the push
+      moves the old one away too), so the pointer only ends up deeper in the
+      spice it just chose.
+
+      Mouse only: touch and pen go by tap. Click still works everywhere and
+      is what the keyboard uses.
     */
+    const LEAD_MS = 55;
+    const LEAD_MAX = 18;
+    const row = root.querySelector('.ingredient-spotlight__buttons');
+    let lastX = 0;
+    let lastT = 0;
+    let vx = 0;
+
+    const brushTo = (button) => {
+      if (button.classList.contains('is-active')) return;
+      highlight(button);
+      clearTimeout(settleTimer);
+      settleTimer = setTimeout(() => select(button), SETTLE_MS);
+    };
+
+    if (row) {
+      row.addEventListener('pointermove', (e) => {
+        if (e.pointerType !== 'mouse' || !wide.matches) return;
+        const now = e.timeStamp;
+        const dt = now - lastT;
+        if (lastT && dt > 0 && dt < 100) {
+          // Smoothed, so one jittery sample doesn't throw the lead about.
+          vx = vx * 0.6 + ((e.clientX - lastX) / dt) * 0.4;
+        } else {
+          vx = 0;
+        }
+        lastX = e.clientX;
+        lastT = now;
+
+        const lead = Math.max(-LEAD_MAX, Math.min(LEAD_MAX, vx * LEAD_MS));
+        const x = e.clientX + lead;
+        let best = null;
+        let bestD = Infinity;
+        list.forEach((b) => {
+          const r = b.getBoundingClientRect();
+          // Distance in units of the circle's own radius, so the big open
+          // one holds its ground out to its rim and the hand-over lands in
+          // the gap, just short of the next ring. Plain distance put it
+          // inside the open circle - ~17px early even at a crawl, which
+          // read as jumpy rather than as anticipation.
+          const d = Math.abs(r.left + r.width / 2 - x) / (r.width / 2);
+          if (d < bestD) {
+            bestD = d;
+            best = b;
+          }
+        });
+        if (best) brushTo(best);
+      });
+      row.addEventListener('pointerleave', () => {
+        lastT = 0;
+        vx = 0;
+      });
+    }
+
     buttons.forEach((button) => {
       button.addEventListener('click', () => {
         highlight(button);
         select(button);
-      });
-      button.addEventListener('pointerenter', (e) => {
-        if (e.pointerType !== 'mouse') return;
-        highlight(button);
-        clearTimeout(settleTimer);
-        settleTimer = setTimeout(() => select(button), SETTLE_MS);
       });
     });
 
@@ -1662,6 +1724,12 @@
     .ingredient-spotlight__buttons {
       --kcc-ing-button-gap: 0.3rem;
       flex-wrap: nowrap;
+      /* A strip a little taller than the circles, so the brush keeps
+         working when the pointer runs a few pixels above or below a small
+         one. Padding gives the strip, the negative margin gives the space
+         back, and nothing around the row moves. */
+      padding-block: 0.6rem;
+      margin-block: -0.6rem;
       /* The open spice's height, so the row never changes height. */
       min-height: 5.25rem;
     }
