@@ -421,10 +421,9 @@
       a tablet is not a sweep. Click still works everywhere, and is what the
       keyboard uses.
 
-      The buttons keep their full size whichever spice is open (only the ring
-      and the drawing inside scale), so nothing moves under the cursor as it
-      sweeps. If the row reflowed, the pointer would land on a neighbour it
-      never touched and open that instead.
+      The open spice grows and pushes the others aside, but the row's total
+      width stays the same, so the spice the cursor enters always grows
+      around the cursor - see the desktop rule in the stylesheet.
     */
     buttons.forEach((button) => {
       button.addEventListener('click', () => open(button));
@@ -1468,7 +1467,7 @@
   .ingredient-spotlight__button::before,
   .ingredient-spotlight__button > * {
     transform: scale(var(--kcc-ing-scale));
-    transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), color 0.2s ease;
+    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), color 0.15s ease;
   }
 
   .ingredient-spotlight__button:hover {
@@ -1520,6 +1519,66 @@
 
   .ingredient-spotlight__button.is-active::before {
     border-width: 2px;
+  }
+
+  /*
+    Desktop: the open spice really takes up more room, and pushes the rest
+    aside to make it.
+
+    The phone version above scales a ring and a drawing inside a fixed slot.
+    Here that is swapped for the button's own size, so the ring (the
+    button's border) and the drawing (100% of the button) are one box and
+    can never get out of step - before, they were two separately animated
+    layers, and on a fast sweep one could visibly trail the other.
+
+    Resizing the boxes would normally be a problem for brushing, since the
+    row moves under the cursor. It doesn't here because the row's total width
+    never changes - always one open spice and eight closed - and that has a
+    useful consequence. Sweeping right, the spice you enter grows leftwards
+    into the space the last one gives up, with its right edge standing
+    still; sweeping left, the mirror. Either way it grows around the cursor,
+    never away from it, so the pointer stays on the spice it opened.
+  */
+  @media screen and (min-width: 750px) {
+    .ingredient-spotlight__buttons {
+      --kcc-ing-button-gap: 0.3rem;
+      flex-wrap: nowrap;
+      /* The open spice's height, so the row never changes height. */
+      min-height: 5.25rem;
+    }
+
+    .ingredient-spotlight__button {
+      --kcc-ing-size: 3rem;
+      width: var(--kcc-ing-size);
+      height: var(--kcc-ing-size);
+      border: 1.5px solid currentColor;
+      transition:
+        width 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+        height 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+        color 0.15s ease,
+        border-width 0.15s ease;
+    }
+
+    .ingredient-spotlight__button.is-active {
+      --kcc-ing-size: 5.25rem;
+      border-width: 2px;
+    }
+
+    .ingredient-spotlight__button::before {
+      display: none;
+    }
+
+    .ingredient-spotlight__button > *,
+    .ingredient-spotlight__button:hover > * {
+      transform: none;
+      transition: none;
+    }
+  }
+
+  @media screen and (min-width: 750px) and (prefers-reduced-motion: reduce) {
+    .ingredient-spotlight__button {
+      transition: none;
+    }
   }
 
   .ingredient-spotlight__icon {
