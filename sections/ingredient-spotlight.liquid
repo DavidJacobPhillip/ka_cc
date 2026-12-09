@@ -396,8 +396,8 @@
       if (paths.length) startSketch(svg, paths);
     };
 
-    buttons.forEach((button) => {
-      button.addEventListener('click', () => {
+    const open = (button) => {
+        if (button.classList.contains('is-active')) return;
         const index = button.getAttribute('data-spice-button');
 
         buttons.forEach((otherButton) => {
@@ -412,6 +412,24 @@
           panel.hidden = !isActive;
           if (isActive) drawPanel(panel);
         });
+    };
+
+    /*
+      On a desktop, brushing the mouse along the row opens each spice as it
+      passes - no aiming and clicking at a 4rem circle. Mouse only: a touch
+      fires pointerenter too, just before its click, and a pen hovering over
+      a tablet is not a sweep. Click still works everywhere, and is what the
+      keyboard uses.
+
+      The buttons keep their full size whichever spice is open (only the ring
+      and the drawing inside scale), so nothing moves under the cursor as it
+      sweeps. If the row reflowed, the pointer would land on a neighbour it
+      never touched and open that instead.
+    */
+    buttons.forEach((button) => {
+      button.addEventListener('click', () => open(button));
+      button.addEventListener('pointerenter', (e) => {
+        if (e.pointerType === 'mouse') open(button);
       });
     });
 
@@ -1397,7 +1415,7 @@
   .ingredient-spotlight__buttons {
     /* Held in a custom property because the mobile rule below has to do
        arithmetic with the same gap to work out a button's width. */
-    --kcc-ing-button-gap: 1.25rem;
+    --kcc-ing-button-gap: 0.4rem;
 
     display: flex;
     flex-wrap: wrap;
@@ -1406,37 +1424,64 @@
     gap: var(--kcc-ing-button-gap);
   }
 
+  /*
+    Open and closed are told apart by size as well as by colour: the open
+    spice at full size, every closed one at a little over half of it.
+
+    The button itself never changes size. It is the hit area, and it stays
+    the full slot; the ring (::before) and the drawing inside it are what
+    scale. Two reasons. A transform is painted, not laid out, so the row does
+    not reflow and nothing else on the page moves. And on a desktop the row
+    opens spices as the mouse brushes over them - if the boxes resized, the
+    pointer would end up over a neighbour it never moved to, and open that.
+
+    The gap is small because the visible gap is mostly the space a closed
+    spice has given up inside its own slot.
+  */
   .ingredient-spotlight__button {
+    --kcc-ing-scale: 0.6;
+
+    position: relative;
     display: flex;
     align-items: center;
     justify-content: center;
     flex: 0 0 auto;
-    width: 4rem;
-    height: 4rem;
+    width: 4.75rem;
+    height: 4.75rem;
     padding: 0;
-    border: 1px solid var(--color-primary, currentColor);
+    border: 0;
     border-radius: 50%;
     background: none;
     color: var(--color-primary, currentColor);
     cursor: pointer;
-    /* Hover grows the button with a transform, not with width/height.
+  }
 
-       Animating the box was the earlier behaviour and it made the whole
-       section flinch: a wider button reflowed the flex row, so its neighbours
-       slid sideways, and a taller row pushed the disclaimer underneath it
-       further down the page. A transform is painted rather than laid out, so
-       the button grows and nothing else on the page moves. */
-    transition: transform 0.18s ease, border-width 0.18s ease, border-color 0.18s ease;
+  .ingredient-spotlight__button::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border: 1.6px solid currentColor;
+    border-radius: 50%;
+    pointer-events: none;
+  }
+
+  .ingredient-spotlight__button::before,
+  .ingredient-spotlight__button > * {
+    transform: scale(var(--kcc-ing-scale));
+    transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), color 0.2s ease;
   }
 
   .ingredient-spotlight__button:hover {
-    transform: scale(1.09);
-    border-width: 1.5px;
+    --kcc-ing-scale: 0.68;
   }
 
-  /* Keep the hover feedback, drop the travel. */
+  .ingredient-spotlight__button.is-active {
+    --kcc-ing-scale: 1;
+  }
+
   @media (prefers-reduced-motion: reduce) {
-    .ingredient-spotlight__button {
+    .ingredient-spotlight__button::before,
+    .ingredient-spotlight__button > * {
       transition: none;
     }
   }
@@ -1445,21 +1490,19 @@
      both rows centred, instead of filling the width and stranding the last
      two on a row of their own. The basis is a fifth of the row once its four
      gaps are taken out, so five fill a line exactly and a sixth can never
-     join them - at any phone width, without a breakpoint per device. */
+     join them - at any phone width, without a breakpoint per device.
+
+     The tap target is the whole slot, not the shrunken ring, so a closed
+     spice is still a full-size target for a thumb. */
   @media screen and (max-width: 749px) {
     .ingredient-spotlight__buttons {
-      /* Fluid, because the row is pinned to five: every pixel taken out of the
-         gaps goes straight into the buttons. The marquee rail eats ~57px of a
-         phone's width, so on a 320px screen a flat 0.75rem gap left 37px
-         buttons - under the 44px a thumb needs. */
-      --kcc-ing-button-gap: clamp(0.4rem, 2.6vw, 0.75rem);
-      /* Five buttons at their desktop size; past this the row would stretch
-         and the icons would grow with it. */
+      --kcc-ing-button-gap: clamp(0.25rem, 1.6vw, 0.5rem);
       max-width: 23rem;
       margin-inline: auto;
     }
 
     .ingredient-spotlight__button {
+      --kcc-ing-scale: 0.66;
       flex: 0 0 calc((100% - 4 * var(--kcc-ing-button-gap)) / 5);
       width: auto;
       height: auto;
@@ -1468,18 +1511,15 @@
   }
 
   /* Selected: the ring and the drawing both go to the brand green while the
-     other eight stay in terracotta.
-
-     This used to be the dark ink, chosen to match the big illustration the
-     button was showing. Matching it made the selected state a tonal shift -
-     terracotta to brown - which is a weak thing to carry the only "you are
-     here" in the row. Green is a different hue rather than a darker one, so
-     the selected spice is legible at a glance, and it's the colour the rest
-     of the theme already selects with. */
+     other eight stay in terracotta. Green is a different hue rather than a
+     darker one, so the selected spice is legible at a glance, and it's the
+     colour the rest of the theme already selects with. */
   .ingredient-spotlight__button.is-active {
-    border-width: 2px;
-    border-color: var(--kcc-ingredient-selected);
     color: var(--kcc-ingredient-selected);
+  }
+
+  .ingredient-spotlight__button.is-active::before {
+    border-width: 2px;
   }
 
   .ingredient-spotlight__icon {
