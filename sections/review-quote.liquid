@@ -86,17 +86,20 @@
     {%- endcomment -%}
     {%- if reviews.size > 0 -%}
       <div class="review-quote__arrows" aria-hidden="true">
-        <svg class="review-quote__arrow review-quote__arrow--a" data-rq-arrow data-aim="start" data-tip="0.929,0.778" viewBox="0 0 140 90" fill="none">
-          <path pathLength="1" d="M6 12 C 30 4, 52 10, 50 30 C 48 46, 28 44, 32 32 C 36 20, 62 26, 78 42 C 94 58, 110 66, 130 70" />
-          <path pathLength="1" class="review-quote__head" d="M119.5 60.8 L130 70 L116.7 74.5" />
+        <svg class="review-quote__arrow review-quote__arrow--a" data-rq-arrow data-aim="start" data-tip="0.947,0.467" data-dir="27" viewBox="0 0 150 60" fill="none">
+          <g class="review-quote__shine"><path pathLength="1" class="review-quote__hl" d="M10 52 C 2 40, 10 22, 28 24 C 46 26, 48 50, 32 54 C 18 57, 12 40, 26 28 C 48 10, 96 2, 124 13 C 132 17, 137 22, 142 28" /><path pathLength="1" class="review-quote__hl review-quote__head" d="M134.4 16.3 L142 28 L128 28.7" /></g>
+          <path pathLength="1" class="review-quote__ink" d="M10 52 C 2 40, 10 22, 28 24 C 46 26, 48 50, 32 54 C 18 57, 12 40, 26 28 C 48 10, 96 2, 124 13 C 132 17, 137 22, 142 28" />
+          <path pathLength="1" class="review-quote__ink review-quote__head" d="M134.4 16.3 L142 28 L128 28.7" />
         </svg>
-        <svg class="review-quote__arrow review-quote__arrow--c" data-rq-arrow data-aim="top" data-tip="0.12,0.889" viewBox="0 0 100 90" fill="none">
-          <path pathLength="1" d="M92 6 C 70 0, 56 18, 70 28 C 84 38, 70 56, 48 54 C 34 53, 22 62, 12 80" />
-          <path pathLength="1" class="review-quote__head" d="M11.8 67 L12 80 L23.1 73.3" />
+        <svg class="review-quote__arrow review-quote__arrow--c" data-rq-arrow data-aim="top" data-tip="0.143,0.909" data-dir="172" viewBox="0 0 70 110" fill="none">
+          <g class="review-quote__shine"><path pathLength="1" class="review-quote__hl" d="M58 4 C 66 30, 64 62, 48 80 C 38 92, 24 98, 10 100" /><path pathLength="1" class="review-quote__hl review-quote__head" d="M21 91.4 L10 100 L23 105.2" /></g>
+          <path pathLength="1" class="review-quote__ink" d="M58 4 C 66 30, 64 62, 48 80 C 38 92, 24 98, 10 100" />
+          <path pathLength="1" class="review-quote__ink review-quote__head" d="M21 91.4 L10 100 L23 105.2" />
         </svg>
-        <svg class="review-quote__arrow review-quote__arrow--b" data-rq-arrow data-aim="end" data-tip="0.117,0.2" viewBox="0 0 120 100" fill="none">
-          <path pathLength="1" d="M114 92 C 104 76, 90 92, 82 76 C 74 60, 62 74, 52 58 C 44 46, 30 50, 14 20" />
-          <path pathLength="1" class="review-quote__head" d="M25.9 27.4 L14 20 L13.5 34" />
+        <svg class="review-quote__arrow review-quote__arrow--b" data-rq-arrow data-aim="end" data-tip="0.114,0.16" data-dir="212.5" viewBox="0 0 70 50" fill="none">
+          <g class="review-quote__shine"><path pathLength="1" class="review-quote__hl" d="M64 44 C 50 34, 30 22, 8 8" /><path pathLength="1" class="review-quote__hl review-quote__head" d="M22 8.6 L8 8 L14.5 20.4" /></g>
+          <path pathLength="1" class="review-quote__ink" d="M64 44 C 50 34, 30 22, 8 8" />
+          <path pathLength="1" class="review-quote__ink review-quote__head" d="M22 8.6 L8 8 L14.5 20.4" />
         </svg>
       </div>
     {%- endif -%}
@@ -225,16 +228,18 @@
         /* [x, y, turn in degrees] for each arrow's tip. */
         const targets = phone.matches
           ? {
-              start: [left + width * 0.1, top - gap * 0.3, 52],
-              top: [right - width * 0.1, top - gap * 0.3, -6],
-              // Turned until its tail hangs straight down, or it would run
-              // off the right edge of the screen.
-              end: [right - width * 0.02, bottom + gap * 0.5, 34],
+              start: [left + width * 0.2, top - gap * 0.3, 33],
+              top: [right - width * 0.06, top - gap * 0.2, -52],
+              end: [right - width * 0.03, bottom + gap * 0.6, 38],
             }
           : {
-              start: [left - gap, middle - lineH * 0.25, 0],
-              top: [right - width * 0.12, top - gap * 0.4, 0],
-              end: [right + gap, middle + lineH * 0.7, 0],
+              // As in Santosh's mockup: the loop swings in at the start of
+              // the first line, the long one drops down the right side and
+              // hooks in at the end of the first line, the short one points
+              // up at the end of the quote from under it.
+              start: [left - gap * 0.6, top + lineH * 0.45, 0],
+              top: [right + gap, top + lineH * 0.55, 0],
+              end: [right + gap * 0.4, bottom + gap * 1.4, 0],
             };
 
         arrows.forEach((arrow) => {
@@ -249,6 +254,12 @@
           const x = target[0] - tx * w;
           const y = target[1] - ty * h;
           arrow.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) rotate(${target[2]}deg)`;
+          // Which way "in" is for this arrow, on the page: the direction its
+          // tip points (data-dir, in its own artwork) plus the turn it was
+          // given. The hover and press nudge travel along it.
+          const a = ((Number(arrow.dataset.dir) || 0) + target[2]) * Math.PI / 180;
+          arrow.style.setProperty('--ix', Math.cos(a).toFixed(3));
+          arrow.style.setProperty('--iy', Math.sin(a).toFixed(3));
         });
         root.classList.add('is-aimed');
       };
@@ -318,11 +329,28 @@
       if (before && before.querySelector('.wave-divider--reviews')) zones.push(before);
       if (after && after.querySelector('.wave-divider--flipped')) zones.push(after);
 
+      /*
+        The arrows lean in: a little while the pointer is over the band, more
+        while it is pressed, back to the hover lean on release, and all the
+        way out when the pointer leaves. Moving between the band and its two
+        waves is not leaving - the three are one band.
+      */
+      const inBand = (el) => !!el && zones.some((z) => z.contains(el));
+      const release = () => root.classList.remove('is-press');
+
       let from = null;
       zones.forEach((zone) => {
         zone.classList.add('review-quote-zone');
+        zone.addEventListener('pointerenter', (e) => {
+          if (e.pointerType === 'mouse') root.classList.add('is-hover');
+        });
+        zone.addEventListener('pointerleave', (e) => {
+          if (inBand(e.relatedTarget)) return;
+          root.classList.remove('is-hover', 'is-press');
+        });
         zone.addEventListener('pointerdown', (e) => {
           from = { x: e.clientX, y: e.clientY };
+          if (e.button === 0) root.classList.add('is-press');
         });
         zone.addEventListener('click', (e) => {
           if (e.target.closest('a, button, input, select, textarea')) return;
@@ -333,6 +361,8 @@
           show(1);
         });
       });
+      window.addEventListener('pointerup', release);
+      window.addEventListener('pointercancel', release);
       };
       if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', bindZones, { once: true });
@@ -447,37 +477,66 @@
     pointer-events: none;
   }
 
+  /* Two-tone, as in the mockup: a terracotta stroke with a thin cream line
+     riding just beside it, like a highlight on a brush mark.
+
+     The lean: `translate` is a separate property from `transform`, so it
+     adds to the placement the script writes without overwriting it. --ix
+     and --iy are the arrow's own inward direction, set by the script. */
   .review-quote__arrow {
+    --rq-in: 0px;
     position: absolute;
     top: 0;
     left: 0;
     overflow: visible;
     opacity: 0;
-    color: var(--color-foreground);
+    translate: calc(var(--ix, 0) * var(--rq-in)) calc(var(--iy, 0) * var(--rq-in));
+    transition: translate 0.45s cubic-bezier(0.34, 1.5, 0.64, 1);
+  }
+
+  .review-quote.is-hover .review-quote__arrow {
+    --rq-in: 6px;
+  }
+
+  .review-quote.is-press .review-quote__arrow {
+    --rq-in: 14px;
+    transition-duration: 0.2s;
   }
 
   .review-quote__arrow path {
-    stroke: currentColor;
-    stroke-width: 3.4;
     stroke-linecap: round;
     stroke-linejoin: round;
     vector-effect: non-scaling-stroke;
-    opacity: 0.8;
     stroke-dasharray: 1;
     stroke-dashoffset: 1;
   }
 
+  .review-quote__ink {
+    stroke: #cd643f;
+    stroke-width: 3.6;
+  }
+
+  .review-quote__hl {
+    stroke: #f9ebe6;
+    stroke-width: 1.8;
+  }
+
+  .review-quote__shine {
+    transform: translate(-3.6px, -3px);
+  }
+
   .review-quote__arrow--a { inline-size: 8.5rem; }
-  .review-quote__arrow--b { inline-size: 7rem; }
-  .review-quote__arrow--c { inline-size: 5.5rem; }
+  .review-quote__arrow--b { inline-size: 4.25rem; }
+  .review-quote__arrow--c { inline-size: 4.25rem; }
 
   /* Shorter on a phone, and they come at the quote from above and below
      rather than from its sides - see the script. */
   @media screen and (max-width: 749px) {
-    .review-quote__arrow--a { inline-size: 4.25rem; }
-    .review-quote__arrow--b { inline-size: 3.5rem; }
-    .review-quote__arrow--c { inline-size: 3.25rem; }
-    .review-quote__arrow path { stroke-width: 2.8; }
+    .review-quote__arrow--a { inline-size: 4rem; }
+    .review-quote__arrow--b { inline-size: 2.75rem; }
+    .review-quote__arrow--c { inline-size: 2.75rem; }
+    .review-quote__ink { stroke-width: 3; }
+    .review-quote__hl { stroke-width: 1.3; }
   }
 
   .review-quote.is-aimed .review-quote__arrow {
@@ -498,6 +557,9 @@
   .review-quote__arrow--b { --rq-delay: 360ms; }
 
   @media (prefers-reduced-motion: reduce) {
+    .review-quote__arrow {
+      transition: none;
+    }
     .review-quote__arrow path {
       stroke-dashoffset: 0;
     }
