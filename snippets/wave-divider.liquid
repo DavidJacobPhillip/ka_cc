@@ -7,6 +7,9 @@
     text     - optional label repeated along the inside of the curve, e.g. "Reviews ·"
     repeat   - how many times to repeat it (default 16, enough to overrun 1440 wide)
     text_color - CSS colour for that text (defaults to the brand terracotta)
+    flip     - closing wave, the curve the other way up; text stays upright
+    offset   - optional startOffset for the text, so two bands don't line up
+    name     - adds wave-divider--<name>, and keeps the text path's id unique
 
   The curve is set with preserveAspectRatio="xMidYMin slice" rather than "none".
   "none" stretches the viewBox to whatever box CSS gives it, independently on each
@@ -28,19 +31,38 @@
   if flip
     assign wave_class = wave_class | append: ' wave-divider--flipped'
   endif
+  if flip and wave_text != blank
+    assign wave_class = wave_class | append: ' wave-divider--mirrored'
+  endif
+  assign path_id = 'wave-divider-textpath-' | append: name | append: '-' | append: flip
 -%}
 
 <div class="{{ wave_class }}" style="--wave-fill: {{ fill | default: '#754B2A' }};">
   <svg
     viewBox="0 0 1440 100"
-    preserveAspectRatio="xMidYMin slice"
+    preserveAspectRatio="{% if flip and wave_text != blank %}xMidYMax{% else %}xMidYMin{% endif %} slice"
     xmlns="http://www.w3.org/2000/svg"
     {% if wave_text == blank %}aria-hidden="true"{% else %}role="img" aria-label="{{ wave_text | strip_html | strip }}"{% endif %}
   >
-    <path
-      d="M0,40 C240,100 480,0 720,40 C960,80 1200,20 1440,50 L1440,100 L0,100 Z"
-      fill="var(--wave-fill)"
-    ></path>
+    {%- comment -%}
+      A closing wave with text can't be the opening one turned over with CSS -
+      the lettering would come out upside down. So that one is drawn the
+      other way up in the first place: the same curve with every y taken from
+      100, the fill above it instead of below, and the text path 14 units
+      inside the edge so the letters ride along the inside of the band, as
+      they do on the way in.
+    {%- endcomment -%}
+    {%- if flip and wave_text != blank -%}
+      <path
+        d="M0,60 C240,0 480,100 720,60 C960,20 1200,80 1440,50 L1440,0 L0,0 Z"
+        fill="var(--wave-fill)"
+      ></path>
+    {%- else -%}
+      <path
+        d="M0,40 C240,100 480,0 720,40 C960,80 1200,20 1440,50 L1440,100 L0,100 Z"
+        fill="var(--wave-fill)"
+      ></path>
+    {%- endif -%}
 
     {%- if wave_text != blank -%}
       {%- comment -%}
@@ -49,11 +71,19 @@
         path above) because that one closes along the bottom of the box, which
         the text would then run back along.
       {%- endcomment -%}
+      {%- comment -%}
+        The id carries the wave's name: two waves on one page with text would
+        otherwise share an id, and the second would follow the first's path.
+      {%- endcomment -%}
       <defs>
-        <path id="wave-divider-textpath" d="M0,74 C240,134 480,34 720,74 C960,114 1200,54 1440,84" fill="none"></path>
+        {%- if flip -%}
+          <path id="{{ path_id }}" d="M0,46 C240,-14 480,86 720,46 C960,6 1200,66 1440,36" fill="none"></path>
+        {%- else -%}
+          <path id="{{ path_id }}" d="M0,74 C240,134 480,34 720,74 C960,114 1200,54 1440,84" fill="none"></path>
+        {%- endif -%}
       </defs>
       <text class="wave-divider__text" fill="{{ text_color | default: '#cd643f' }}">
-        <textPath href="#wave-divider-textpath" xlink:href="#wave-divider-textpath">
+        <textPath href="#{{ path_id }}" xlink:href="#{{ path_id }}"{% if offset %} startOffset="{{ offset }}"{% endif %}>
           {%- for i in (1..wave_repeat) -%}{{ wave_text }}&#160;&#160;{%- endfor -%}
         </textPath>
       </text>
@@ -110,6 +140,12 @@
 
   .wave-divider--flipped svg {
     transform: scaleY(-1);
+  }
+
+  /* Drawn the right way up already (see the markup). Any crop comes off the
+     top, which is solid fill running up out of the band. */
+  .wave-divider--mirrored svg {
+    transform: none;
   }
 
   .wave-divider__text {

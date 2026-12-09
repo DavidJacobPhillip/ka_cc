@@ -175,41 +175,67 @@
       let at = 0;
 
       /*
-        Aim the arrows at whichever review is showing.
+        Aim the arrows - once, at the space every review shares, not at
+        whichever one is showing. They used to chase each review as it
+        changed, and an annotation that moves every time you click reads as
+        part of the animation rather than as a note scribbled on the page.
 
-        A Range over the quote gives one rect per line as it is actually set,
-        which is the only honest answer to "where does the text start and
-        end" once text-wrap: balance and the fitting have both had a go.
-        Coordinates are relative to .review-quote__inner, which the arrows
-        are positioned against.
+        So the target is the union of all seven: the widest line any review
+        sets, and the box they are all centred in. A Range over each quote
+        gives one rect per line as actually set, after text-wrap: balance and
+        the fitting have both had a go; a hidden review still lays out
+        (visibility: hidden), which is what lets the ones not on show be
+        measured. Coordinates are relative to .review-quote__inner.
 
-        start: just left of the first line, at its middle.
-        top:   above the right end of the first line.
-        end:   just right of the last line, below its middle.
+        Desktop: one into the left edge, one down onto the top right, one
+        curling up at the bottom right.
+        Phone: the quote runs almost edge to edge, so there is no margin
+        beside it. All three come in from above and below instead, smaller,
+        turned about their own tips to point at the text.
       */
       const inner = root.querySelector('.review-quote__inner');
       const arrows = Array.from(root.querySelectorAll('[data-rq-arrow]'));
+      const phone = window.matchMedia('(max-width: 749px)');
 
       const aim = () => {
         if (!inner || !arrows.length) return;
-        const quote = items[at].querySelector('[data-rq-quote]');
-        const range = document.createRange();
-        range.selectNodeContents(quote);
-        const lines = Array.from(range.getClientRects()).filter((r) => r.width > 1 && r.height > 1);
-        if (!lines.length) return;
         const box = inner.getBoundingClientRect();
-        const first = lines[0];
-        const last = lines[lines.length - 1];
-        const left = Math.min(...lines.map((r) => r.left)) - box.left;
-        const right = Math.max(...lines.map((r) => r.right)) - box.left;
-        const top = first.top - box.top;
-        const gap = Math.max(8, first.height * 0.18);
+        let left = Infinity;
+        let right = -Infinity;
+        let top = Infinity;
+        let bottom = -Infinity;
+        let lineH = 0;
+        items.forEach((item) => {
+          const range = document.createRange();
+          range.selectNodeContents(item.querySelector('[data-rq-quote]'));
+          Array.from(range.getClientRects()).forEach((r) => {
+            if (r.width < 2 || r.height < 2) return;
+            left = Math.min(left, r.left - box.left);
+            right = Math.max(right, r.right - box.left);
+            top = Math.min(top, r.top - box.top);
+            bottom = Math.max(bottom, r.bottom - box.top);
+            lineH = Math.max(lineH, r.height);
+          });
+        });
+        if (!isFinite(left)) return;
+        const width = right - left;
+        const middle = (top + bottom) / 2;
+        const gap = Math.max(8, lineH * 0.18);
 
-        const targets = {
-          start: [left - gap, top + first.height * 0.5],
-          top: [first.right - box.left - first.width * 0.12, top - gap * 0.4],
-          end: [right + gap, last.top - box.top + last.height * 0.62],
-        };
+        /* [x, y, turn in degrees] for each arrow's tip. */
+        const targets = phone.matches
+          ? {
+              start: [left + width * 0.1, top - gap * 0.3, 52],
+              top: [right - width * 0.1, top - gap * 0.3, -6],
+              // Turned until its tail hangs straight down, or it would run
+              // off the right edge of the screen.
+              end: [right - width * 0.02, bottom + gap * 0.5, 34],
+            }
+          : {
+              start: [left - gap, middle - lineH * 0.25, 0],
+              top: [right - width * 0.12, top - gap * 0.4, 0],
+              end: [right + gap, middle + lineH * 0.7, 0],
+            };
 
         arrows.forEach((arrow) => {
           const target = targets[arrow.dataset.aim];
@@ -218,9 +244,11 @@
           const w = arrow.clientWidth;
           const h = arrow.clientHeight;
           if (!w) return;
+          // Turning about the tip keeps the tip where it was aimed.
+          arrow.style.transformOrigin = `${(tx * 100).toFixed(1)}% ${(ty * 100).toFixed(1)}%`;
           const x = target[0] - tx * w;
           const y = target[1] - ty * h;
-          arrow.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+          arrow.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) rotate(${target[2]}deg)`;
         });
         root.classList.add('is-aimed');
       };
@@ -231,11 +259,11 @@
         at = (at + step + items.length) % items.length;
         items[at].classList.add('is-active');
         items[at].removeAttribute('aria-hidden');
-        aim();
       };
 
       /* After fitting, never before: the fit changes the size of the lines
-         the arrows are aimed at. */
+         the arrows are aimed at. Only ever on load and resize - never on a
+         change of review. */
       const settle = () => {
         cancelAnimationFrame(frame);
         frame = requestAnimationFrame(() => {
@@ -273,10 +301,20 @@
         still between down and up. The button inside gets to handle its own
         click without it counting twice.
       */
+      /* Run once the page is parsed: this script is inline, so the closing
+         wave below it doesn't exist yet when the script first runs. */
+      const bindZones = () => {
       const section = root.closest('.shopify-section') || root;
       const zones = [section];
-      const before = section.previousElementSibling;
-      const after = section.nextElementSibling;
+      // Nearest section either side, stepping over anything that isn't one -
+      // the page puts other elements between sections.
+      const near = (el, dir) => {
+        let n = el[dir];
+        while (n && !n.classList.contains('shopify-section')) n = n[dir];
+        return n;
+      };
+      const before = near(section, 'previousElementSibling');
+      const after = near(section, 'nextElementSibling');
       if (before && before.querySelector('.wave-divider--reviews')) zones.push(before);
       if (after && after.querySelector('.wave-divider--flipped')) zones.push(after);
 
@@ -295,6 +333,12 @@
           show(1);
         });
       });
+      };
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', bindZones, { once: true });
+      } else {
+        bindZones();
+      }
     })();
   </script>
 {%- endif -%}
@@ -325,7 +369,7 @@
     width: 100%;
     max-width: 52rem;
     margin-inline: auto;
-    padding-block: 2.5rem 0.5rem;
+    padding-block: 3.75rem 2.25rem;
   }
 
   @media screen and (min-width: 750px) {
@@ -414,7 +458,7 @@
 
   .review-quote__arrow path {
     stroke: currentColor;
-    stroke-width: 2.4;
+    stroke-width: 3.4;
     stroke-linecap: round;
     stroke-linejoin: round;
     vector-effect: non-scaling-stroke;
@@ -427,19 +471,17 @@
   .review-quote__arrow--b { inline-size: 7rem; }
   .review-quote__arrow--c { inline-size: 5.5rem; }
 
-  /* A phone has no margin either side of the quote to draw in, so only the
-     one from above stays. */
+  /* Shorter on a phone, and they come at the quote from above and below
+     rather than from its sides - see the script. */
   @media screen and (max-width: 749px) {
-    .review-quote__arrow--a,
-    .review-quote__arrow--b {
-      display: none;
-    }
-    .review-quote__arrow--c { inline-size: 3.75rem; }
+    .review-quote__arrow--a { inline-size: 4.25rem; }
+    .review-quote__arrow--b { inline-size: 3.5rem; }
+    .review-quote__arrow--c { inline-size: 3.25rem; }
+    .review-quote__arrow path { stroke-width: 2.8; }
   }
 
   .review-quote.is-aimed .review-quote__arrow {
     opacity: 1;
-    transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   /* Drawn on, tail first and then the head, one arrow after another. */
@@ -459,7 +501,6 @@
     .review-quote__arrow path {
       stroke-dashoffset: 0;
     }
-    .review-quote.is-aimed .review-quote__arrow,
     .review-quote.is-drawn .review-quote__arrow path {
       transition: none;
     }

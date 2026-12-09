@@ -617,7 +617,7 @@
           "type": "custom-liquid",
           "name": "Wave divider (closing)",
           "settings": {
-            "custom_liquid": "{% render 'wave-divider', fill: '#754B2A', flip: true %}"
+            "custom_liquid": "{% render 'wave-divider', fill: '#754B2A', flip: true, text: 'Reviews · tap for the next one · Reviews · there are more where that came from · Reviews · one more? · Reviews · keep clicking, we will keep going', text_color: '#f9ebe6', repeat: 3, name: 'reviews-end', offset: '-180' %}"
           },
           "blocks": {}
         }
