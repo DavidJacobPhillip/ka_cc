@@ -93,9 +93,8 @@
          <div class="product-teaser__card">
           {%- comment -%}
             The top of the card - name, photo, description - is one link to
-            the product page, and hovering anywhere on the card brings up a
-            big button over the photo saying so. The bar underneath stays its
-            own control: it adds to the cart, which is a different thing to
+            the product page, so the whole card is the button. The bar
+            underneath stays its own control: it adds to the cart, which is a different thing to
             do. With no product picked yet, the link falls back to the same
             URL the bar uses.
           {%- endcomment -%}
@@ -143,12 +142,6 @@
                   height="{{ block.settings.image.height }}"
                   loading="lazy"
                 >
-                <span class="product-teaser__go" aria-hidden="true">
-                  {{- section.settings.open_label | default: 'view product' -}}
-                  <svg viewBox="0 0 24 24" fill="none" focusable="false">
-                    <path d="M4 12h15M13 6l6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-                  </svg>
-                </span>
               </div>
             {%- endif -%}
 
@@ -975,80 +968,6 @@
     border-radius: calc(var(--pt-radius) - 4px);
   }
 
-  /* The big button over the photo. Hidden until the card is hovered or the
-     link is focused, then it scales up out of the middle of the picture while
-     the photo dims a touch under it, so it reads as being on top of the jar
-     rather than printed on it. Not a real <button>: the whole top of the card
-     is already the link, and this is its label made visible. */
-  .product-teaser__media {
-    position: relative;
-  }
-
-  .product-teaser__media::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: rgb(43 22 8 / 0.28);
-    opacity: 0;
-    transition: opacity 0.25s ease;
-    pointer-events: none;
-  }
-
-  .product-teaser__go {
-    position: absolute;
-    z-index: 1;
-    inset-block-start: 50%;
-    inset-inline-start: 50%;
-    display: inline-flex;
-    align-items: center;
-    gap: 0.6em;
-    padding: 1.05em 1.9em;
-    border-radius: 999px;
-    background: var(--pt-title);
-    color: #fff;
-    font-family: var(--font-body--family);
-    font-size: clamp(1.05rem, 6cqi, 1.4rem);
-    font-weight: 700;
-    line-height: 1;
-    white-space: nowrap;
-    box-shadow: 0 0.6rem 1.6rem rgb(20 40 10 / 0.3);
-    opacity: 0;
-    transform: translate(-50%, -50%) scale(0.86);
-    transition: opacity 0.2s ease, transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
-    pointer-events: none;
-  }
-
-  /* flex: none, or the pill squeezes the icon to nothing to make room for
-     the label. */
-  .product-teaser__go svg {
-    flex: none;
-    width: 1.1em;
-    height: 1.1em;
-    transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
-  }
-
-  /* hover: hover so a phone, which reports a "hover" on tap, doesn't flash
-     the button up just as it navigates away. */
-  @media (hover: hover) {
-    .product-teaser__card:hover .product-teaser__go {
-      opacity: 1;
-      transform: translate(-50%, -50%) scale(1);
-    }
-
-    .product-teaser__card:hover .product-teaser__media::after {
-      opacity: 1;
-    }
-
-    .product-teaser__inner:hover .product-teaser__go svg {
-      transform: translateX(0.2em);
-    }
-  }
-
-  .product-teaser__inner:focus-visible .product-teaser__go {
-    opacity: 1;
-    transform: translate(-50%, -50%) scale(1);
-  }
-
   .product-teaser__title {
     font-family: var(--font-heading--family);
     /* Measured off the artwork: the name is 11.7% of the card's width there,
@@ -1175,9 +1094,7 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .product-teaser__card,
-    .product-teaser__go,
-    .product-teaser__go svg {
+    .product-teaser__card {
       transition: none;
     }
 
@@ -1216,7 +1133,6 @@
       ],
       "default": "bar"
     },
-    { "type": "text", "id": "open_label", "label": "Hover button label", "default": "view product" },
     { "type": "range", "id": "max_width", "label": "Row width", "min": 36, "max": 80, "step": 2, "unit": "rem", "default": 54 },
     { "type": "color_scheme", "id": "color_scheme", "label": "Color scheme", "default": "scheme-2" },
     { "type": "header", "content": "Spice field" },
