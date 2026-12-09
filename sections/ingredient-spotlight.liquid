@@ -554,6 +554,9 @@
     */
     const LEAD_MS = 55;
     const HOLD = 0.12;
+    // How far past its ring, sideways only, a resting spice's oval reaches:
+    // a little more than the gap, so it meets the open spice's rim.
+    const REACH_X = 9;
     const LEAD_MAX = 18;
     const row = root.querySelector('.ingredient-spotlight__buttons');
     let lastX = 0;
@@ -609,21 +612,40 @@
         const rowBox = row.getBoundingClientRect();
 
         /*
-          At rest, no anticipation. Once a spice has settled and its panel
-          is up, the reach and the lead are switched off: the next spice
-          opens only when the pointer is actually inside its circle. A
-          person reading the panel nudges the mouse, and with the sweep's
-          generous reach that nudge kept opening the neighbour. The first
-          real touch starts a brush, and the anticipation comes back for
-          the rest of it.
+          At rest, an oval reach. Once a spice has settled and its panel is
+          up, each other spice answers to an oval around its circle: as tall
+          as the circle and no taller, so coming at it from above or below
+          does nothing until the pointer is actually on it - but wider by
+          REACH_X, so sliding sideways out of the open spice crosses the gap
+          straight into the next one's oval. Inside the open circle itself
+          nothing changes. The first switch starts a brush, and the sweep's
+          anticipation takes over from there.
         */
         if (!root.classList.contains('is-brushing')) {
-          const hit = list.find((b) => {
-            if (b.classList.contains('is-active')) return false;
-            const rad = b.offsetWidth / 2;
-            const cx = rowBox.left + b.offsetLeft - row.offsetLeft + rad;
-            const cy = rowBox.top + b.offsetTop - row.offsetTop + b.offsetHeight / 2;
-            return Math.hypot(e.clientX - cx, e.clientY - cy) <= rad;
+          const geo = (b) => {
+            const rx = b.offsetWidth / 2;
+            return {
+              rx,
+              ry: b.offsetHeight / 2,
+              cx: rowBox.left + b.offsetLeft - row.offsetLeft + rx,
+              cy: rowBox.top + b.offsetTop - row.offsetTop + b.offsetHeight / 2,
+            };
+          };
+          const open = list.find((b) => b.classList.contains('is-active'));
+          if (open) {
+            const g = geo(open);
+            if (Math.hypot(e.clientX - g.cx, e.clientY - g.cy) <= g.rx) return;
+          }
+          let hit = null;
+          let hitD = 1;
+          list.forEach((b) => {
+            if (b === open) return;
+            const g = geo(b);
+            const d = Math.hypot((e.clientX - g.cx) / (g.rx + REACH_X), (e.clientY - g.cy) / g.ry);
+            if (d <= hitD) {
+              hitD = d;
+              hit = b;
+            }
           });
           if (hit) brushTo(hit);
           return;
