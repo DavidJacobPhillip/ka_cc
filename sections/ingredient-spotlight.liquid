@@ -63,7 +63,7 @@
           <div
             class="ingredient-spotlight__panel{% if block == first_block %} is-active{% endif %}"
             data-spice-panel="{{ forloop.index0 }}"
-            {% unless block == first_block %}hidden{% endunless %}
+            {% unless block == first_block %}inert{% endunless %}
             {{ block.shopify_attributes }}
           >
             <div class="ingredient-spotlight__text">
@@ -142,12 +142,25 @@
             aria-label="{{ block.settings.name }}"
             {{ block.shopify_attributes }}
           >
+            {%- comment -%}
+              Drawn twice: terracotta underneath, green on top, and opening a
+              spice fades the green one in. Changing the colour instead would
+              make the browser restyle every path in both icons - about 2,900
+              elements, 18ms, on each step of a brush across the row - where
+              an opacity change on one wrapper costs nothing. Each copy is
+              only a <use> of the shared sprite.
+            {%- endcomment -%}
             {%- capture custom_icon -%}
               {%- if block.settings.icon_image == blank -%}
                 {%- render 'ingredient-icon',
                   name: block.settings.name,
                   uid: section.id,
                   class_name: 'ingredient-spotlight__icon'
+                -%}
+                {%- render 'ingredient-icon',
+                  name: block.settings.name,
+                  uid: section.id,
+                  class_name: 'ingredient-spotlight__icon ingredient-spotlight__icon--on'
                 -%}
               {%- endif -%}
             {%- endcapture -%}
@@ -364,6 +377,12 @@
       const img = frame && frame.querySelector('.ingredient-spotlight__placeholder');
       if (!frame || !img) return;
 
+      /* Built once per spice and kept. Inlining and measuring a drawing is
+         the expensive part - 100-240ms, measured - and coming back to a spice
+         you've already seen should cost nothing. A hidden panel is
+         display:none, so a kept drawing idles for free. */
+      if (frame.querySelector('.ingredient-spotlight__drawing')) return;
+
       const src = img.getAttribute('src');
       let markup = svgCache.get(src);
       if (!markup) {
@@ -377,8 +396,8 @@
         svgCache.set(src, markup);
       }
 
-      const previous = frame.querySelector('.ingredient-spotlight__drawing');
-      if (previous) previous.remove();
+      // A second call may have finished while this one was fetching.
+      if (frame.querySelector('.ingredient-spotlight__drawing')) return;
 
       const holder = document.createElement('div');
       holder.innerHTML = markup;
@@ -396,7 +415,21 @@
       if (paths.length) startSketch(svg, paths);
     };
 
-    const open = (button) => {
+    /*
+      The sketch animation waits until the pointer settles on a spice.
+
+      Building a drawing blocks the page for 100-240ms (parse the SVG, then
+      getBBox on every path to sort them by size), and a brush across the row
+      opens nine spices in about a second - so building one per spice froze
+      the sweep nine times, and that was the choppiness. While brushing, the
+      panel shows the plain <img> of the drawing, which swaps instantly and
+      looks identical at rest; the live sketch is built once you stop.
+      Clicks and taps don't wait.
+    */
+    const SETTLE_MS = 260;
+    let settleTimer = 0;
+
+    const open = (button, brushed = false) => {
         if (button.classList.contains('is-active')) return;
         const index = button.getAttribute('data-spice-button');
 
@@ -409,8 +442,21 @@
         panels.forEach((panel) => {
           const isActive = panel.getAttribute('data-spice-panel') === index;
           panel.classList.toggle('is-active', isActive);
-          panel.hidden = !isActive;
-          if (isActive) drawPanel(panel);
+          /*
+            inert, not hidden. Both take the panel out of the tab order and
+            the accessibility tree, but toggling hidden (or aria-hidden) made
+            the browser restyle ~4,300 elements per switch - 20ms, measured,
+            because the theme has global :has() rules that watch those
+            attributes. inert costs a fifth of that, which is the difference
+            between a brush across the row holding 60fps and dropping frames.
+            Which panel shows is the class; inert only does the a11y half.
+          */
+          panel.inert = !isActive;
+          if (isActive) {
+            clearTimeout(settleTimer);
+            if (brushed) settleTimer = setTimeout(() => drawPanel(panel), SETTLE_MS);
+            else drawPanel(panel);
+          }
         });
     };
 
@@ -428,7 +474,7 @@
     buttons.forEach((button) => {
       button.addEventListener('click', () => open(button));
       button.addEventListener('pointerenter', (e) => {
-        if (e.pointerType === 'mouse') open(button);
+        if (e.pointerType === 'mouse') open(button, true);
       });
     });
 
@@ -1090,9 +1136,8 @@
 
      Reserving the maximum rather than a hand-measured min-height means the
      copy can change without the number going stale. The inactive eight are
-     laid out but not painted; hidden stays on them, so visibility: hidden is
-     what the attribute now resolves to instead of display: none, and they
-     leave the accessibility tree exactly as before. The cost is dead space
+     laid out but not painted, and inert keeps them out of the accessibility
+     tree and the tab order. The cost is dead space
      under the shorter spices' drawings, which falls at the quietest join in
      the section - between the drawing and the row - and never moves anything.
 
@@ -1145,10 +1190,10 @@
     }
   }
 
-  /* Overriding [hidden]'s display is the point - see the note on __panels.
-     visibility: hidden keeps it out of the accessibility tree and out of the
-     tab order the same way display: none did, while still letting it claim
-     its height in the shared cell. */
+  /* The eight closed panels stay laid out - see the note on __panels - so
+     each still claims its height in the shared cell. inert (set by the
+     script) is what keeps them out of the tab order and the accessibility
+     tree; visibility: hidden only stops them painting. */
   /* The two cross-fade, because they are in the same cell: the one going out
      and the one coming in run the same 0.16s in opposite directions and the
      swap reads as one picture becoming another rather than as a cut.
@@ -1158,7 +1203,7 @@
      visible for the length of the fade and flips at the end. Without that
      delay the outgoing panel disappears on the first frame and there is
      nothing to fade. */
-  .ingredient-spotlight__panel[hidden] {
+  .ingredient-spotlight__panel:not(.is-active) {
     display: grid;
     visibility: hidden;
     opacity: 0;
@@ -1168,7 +1213,7 @@
 
   @media (prefers-reduced-motion: reduce) {
     .ingredient-spotlight__panel,
-    .ingredient-spotlight__panel[hidden] {
+    .ingredient-spotlight__panel:not(.is-active) {
       transition: none;
     }
   }
@@ -1187,11 +1232,11 @@
      snippets/ingredient-illustration.liquid, which is the whole reason the
      panel can be sized without the file. > * so it catches the inlined <svg>
      the draw-on script leaves behind on a panel that has been shown once. */
-  .ingredient-spotlight__panel[hidden] .ingredient-spotlight__image {
+  .ingredient-spotlight__panel:not(.is-active) .ingredient-spotlight__image {
     aspect-ratio: 1603 / 1106;
   }
 
-  .ingredient-spotlight__panel[hidden] .ingredient-spotlight__image > * {
+  .ingredient-spotlight__panel:not(.is-active) .ingredient-spotlight__image > * {
     display: none;
   }
 
@@ -1437,9 +1482,16 @@
     The gap is small because the visible gap is mostly the space a closed
     spice has given up inside its own slot.
   */
+  /*
+    No custom properties on the button for anything that changes with the
+    state. A custom property inherits, so changing one on the button
+    restyles everything inside it - and inside each button is a <use> of
+    the spice artwork, hundreds of paths deep. Changing the size and ring
+    colour through variables cost ~4,300 element restyles (25ms) on every
+    step of a brush across the row. Written out directly, the same change
+    touches a handful of elements.
+  */
   .ingredient-spotlight__button {
-    --kcc-ing-scale: 0.6;
-
     position: relative;
     display: flex;
     align-items: center;
@@ -1459,23 +1511,25 @@
     content: '';
     position: absolute;
     inset: 0;
-    border: 1.6px solid currentColor;
+    border: 1.6px solid var(--color-primary, currentColor);
     border-radius: 50%;
     pointer-events: none;
   }
 
   .ingredient-spotlight__button::before,
   .ingredient-spotlight__button > * {
-    transform: scale(var(--kcc-ing-scale));
-    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), color 0.15s ease;
+    transform: scale(0.6);
+    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.15s ease, border-color 0.15s ease;
   }
 
-  .ingredient-spotlight__button:hover {
-    --kcc-ing-scale: 0.68;
+  .ingredient-spotlight__button:hover::before,
+  .ingredient-spotlight__button:hover > * {
+    transform: scale(0.68);
   }
 
-  .ingredient-spotlight__button.is-active {
-    --kcc-ing-scale: 1;
+  .ingredient-spotlight__button.is-active::before,
+  .ingredient-spotlight__button.is-active > * {
+    transform: scale(1);
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -1500,8 +1554,12 @@
       margin-inline: auto;
     }
 
+    .ingredient-spotlight__button:not(.is-active)::before,
+    .ingredient-spotlight__button:not(.is-active) > * {
+      transform: scale(0.66);
+    }
+
     .ingredient-spotlight__button {
-      --kcc-ing-scale: 0.66;
       flex: 0 0 calc((100% - 4 * var(--kcc-ing-button-gap)) / 5);
       width: auto;
       height: auto;
@@ -1513,8 +1571,26 @@
      other eight stay in terracotta. Green is a different hue rather than a
      darker one, so the selected spice is legible at a glance, and it's the
      colour the rest of the theme already selects with. */
-  .ingredient-spotlight__button.is-active {
+  /* The ring changes colour (a border colour doesn't cascade into
+     anything) and the green copy of the drawing fades in over the
+     terracotta one - see the markup for why it isn't a colour change. */
+  .ingredient-spotlight__button.is-active::before {
+    border-color: var(--kcc-ingredient-selected);
+  }
+
+  .ingredient-spotlight__icon.ingredient-spotlight__icon--on {
+    position: absolute;
+    inset: 0;
     color: var(--kcc-ingredient-selected);
+    opacity: 0;
+  }
+
+  .ingredient-spotlight__button.is-active .ingredient-spotlight__icon--on {
+    opacity: 1;
+  }
+
+  .ingredient-spotlight__button.is-active .ingredient-spotlight__icon:not(.ingredient-spotlight__icon--on) {
+    opacity: 0;
   }
 
   .ingredient-spotlight__button.is-active::before {
@@ -1548,20 +1624,21 @@
     }
 
     .ingredient-spotlight__button {
-      --kcc-ing-size: 3rem;
-      width: var(--kcc-ing-size);
-      height: var(--kcc-ing-size);
-      border: 1.5px solid currentColor;
+      width: 3rem;
+      height: 3rem;
+      border: 1.5px solid var(--color-primary, currentColor);
       transition:
         width 0.3s cubic-bezier(0.22, 1, 0.36, 1),
         height 0.3s cubic-bezier(0.22, 1, 0.36, 1),
-        color 0.15s ease,
+        border-color 0.15s ease,
         border-width 0.15s ease;
     }
 
     .ingredient-spotlight__button.is-active {
-      --kcc-ing-size: 5.25rem;
+      width: 5.25rem;
+      height: 5.25rem;
       border-width: 2px;
+      border-color: var(--kcc-ingredient-selected);
     }
 
     .ingredient-spotlight__button::before {
@@ -1571,7 +1648,7 @@
     .ingredient-spotlight__button > *,
     .ingredient-spotlight__button:hover > * {
       transform: none;
-      transition: none;
+      transition: opacity 0.15s ease;
     }
   }
 
