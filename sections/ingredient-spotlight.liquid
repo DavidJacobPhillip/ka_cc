@@ -455,28 +455,47 @@
     const wide = window.matchMedia('(min-width: 750px)');
     const list = Array.from(buttons);
 
-    const RELEASE_MS = 140;
-    let releaseTimer = 0;
+    /*
+      One animation per bump: out and back in a single curve. It used to be
+      two transitions - set the offset, then clear it 140ms later - and the
+      clear cut the first spring off mid-swing, which read as a hitch.
+      composite: 'add' lets bumps from quick successive spices stack on top
+      of each other instead of each one snapping the last one away.
+    */
+    const BUMP_MS = 460;
+    const reduceBump = window.matchMedia('(prefers-reduced-motion: reduce)');
 
     const push = (at) => {
-      clearTimeout(releaseTimer);
-      releaseTimer = setTimeout(() => list.forEach((b) => (b.style.transform = '')), RELEASE_MS);
+      if (!wide.matches || reduceBump.matches || !list[0].animate) return;
       list.forEach((b, i) => {
-        if (!wide.matches) {
-          b.style.transform = '';
-          return;
-        }
         const d = i - at;
         const px = (PUSH[Math.abs(d)] || 0) * Math.sign(d);
-        b.style.transform = px ? `translateX(${px}px)` : '';
+        if (!px) return;
+        b.animate(
+          [
+            { translate: '0px 0px' },
+            { translate: `${px}px 0px`, offset: 0.3 },
+            { translate: '0px 0px' },
+          ],
+          { duration: BUMP_MS, easing: 'cubic-bezier(0.33, 1, 0.68, 1)', composite: 'add' }
+        );
       });
     };
 
+    /*
+      is-fresh marks a spice that has just been opened under the pointer,
+      so the "you're already on it" pulse doesn't also fire on top of its
+      opening bounce - that was the double animation. It clears once the
+      pointer leaves, and a return visit gets the pulse.
+    */
     const highlight = (button) => {
       if (button.classList.contains('is-active')) return;
       list.forEach((b) => b.classList.toggle('is-active', b === button));
+      button.classList.add('is-fresh');
       push(list.indexOf(button));
     };
+
+    list.forEach((b) => b.addEventListener('pointerleave', () => b.classList.remove('is-fresh')));
 
     const select = (button) => {
       clearTimeout(settleTimer);
@@ -529,17 +548,29 @@
       is what the keyboard uses.
     */
     const LEAD_MS = 55;
+    const HOLD = 0.12;
     const LEAD_MAX = 18;
     const row = root.querySelector('.ingredient-spotlight__buttons');
     let lastX = 0;
     let lastT = 0;
     let vx = 0;
 
+    /*
+      The sketch above the row holds still while you brush. It is up to ~70
+      clip-path animations, which the browser can't hand to the compositor,
+      so every one of them is repainted each frame - on top of the row's own
+      resizing. The panel isn't changing during a sweep anyway; the sketch
+      picks up where it was the moment the pointer settles.
+    */
     const brushTo = (button) => {
       if (button.classList.contains('is-active')) return;
+      root.classList.add('is-brushing');
       highlight(button);
       clearTimeout(settleTimer);
-      settleTimer = setTimeout(() => select(button), SETTLE_MS);
+      settleTimer = setTimeout(() => {
+        root.classList.remove('is-brushing');
+        select(button);
+      }, SETTLE_MS);
     };
 
     if (row) {
@@ -550,8 +581,11 @@
         if (lastT && dt > 0 && dt < 100) {
           // Smoothed, so one jittery sample doesn't throw the lead about.
           vx = vx * 0.6 + ((e.clientX - lastX) / dt) * 0.4;
-        } else {
-          vx = 0;
+        } else if (lastT) {
+          // A pause fades the lead rather than dropping it: zeroing it in one
+          // step pulled the aim point back several pixels at once, which on
+          // a slow sweep could hand the row back to the spice just left.
+          vx *= 0.5;
         }
         lastX = e.clientX;
         lastT = now;
@@ -560,8 +594,17 @@
         const x = e.clientX + lead;
         let best = null;
         let bestD = Infinity;
+        let curD = Infinity;
+        /*
+          Measured from the layout, not from what's painted: offsetLeft and
+          offsetWidth ignore the bump's translate. Measuring the painted
+          position let a neighbour still mid-bounce look nearer than it is,
+          and a slow sweep could step back a spice (4, 3, 4).
+        */
+        const rowBox = row.getBoundingClientRect();
         list.forEach((b) => {
-          const r = b.getBoundingClientRect();
+          const left = rowBox.left + b.offsetLeft - row.offsetLeft;
+          const r = { left, width: b.offsetWidth };
           // Distance in units of the circle's own radius, so the big open
           // one holds its ground out to its rim and the hand-over lands in
           // the gap, just short of the next ring. Plain distance put it
@@ -572,8 +615,12 @@
             bestD = d;
             best = b;
           }
+          if (b.classList.contains('is-active')) curD = d;
         });
-        if (best) brushTo(best);
+        /* A little stickiness: a neighbour has to be clearly nearer than the
+           open spice - by HOLD of a radius, about 3px on a closed circle -
+           before it takes over. Stops a slow sweep dithering on a boundary. */
+        if (best && bestD < curD - HOLD) brushTo(best);
       });
       row.addEventListener('pointerleave', () => {
         lastT = 0;
@@ -1556,7 +1603,8 @@
 
   /* Parked while the section is off screen - a clip-path loop nobody can see
      is pure battery. */
-  .ingredient-spotlight.is-paused .ingredient-spotlight__drawing [data-kcc-sketch] {
+  .ingredient-spotlight.is-paused .ingredient-spotlight__drawing [data-kcc-sketch],
+  .ingredient-spotlight.is-brushing .ingredient-spotlight__drawing [data-kcc-sketch] {
     animation-play-state: paused;
   }
 
@@ -1760,9 +1808,7 @@
       transition:
         width 0.42s cubic-bezier(0.34, 1.45, 0.64, 1),
         height 0.42s cubic-bezier(0.34, 1.45, 0.64, 1),
-        transform 0.55s cubic-bezier(0.34, 1.6, 0.64, 1),
-        border-color 0.15s ease,
-        border-width 0.15s ease;
+        border-color 0.12s ease;
     }
 
     .ingredient-spotlight__button.is-active {
@@ -1781,15 +1827,42 @@
        Animated on the separate scale property so it composes with the
        push's transform instead of fighting it. */
     @media (hover: hover) {
-      .ingredient-spotlight__button.is-active:hover {
+      .ingredient-spotlight__button.is-active:not(.is-fresh):hover {
         animation: kcc-ing-pulse 0.45s cubic-bezier(0.33, 1, 0.68, 1);
+      }
+
+      /* Whatever is under the pointer is green, straight away. The open
+         spice can be a step ahead of the pointer (the row anticipates), and
+         without this the green seemed to jump ahead of the hand. */
+      .ingredient-spotlight__button:hover {
+        border-color: var(--kcc-ingredient-selected);
+        /* Green arrives at once; only the fade back out is eased. */
+        transition:
+          width 0.42s cubic-bezier(0.34, 1.45, 0.64, 1),
+          height 0.42s cubic-bezier(0.34, 1.45, 0.64, 1),
+          border-color 0s;
+      }
+
+      .ingredient-spotlight__button:hover > * {
+        transition: none;
+      }
+
+      .ingredient-spotlight__button:hover .ingredient-spotlight__icon--on {
+        opacity: 1;
+      }
+
+      .ingredient-spotlight__button:hover .ingredient-spotlight__icon:not(.ingredient-spotlight__icon--on) {
+        opacity: 0;
       }
     }
 
-    .ingredient-spotlight__button > *,
-    .ingredient-spotlight__button:hover > * {
+    .ingredient-spotlight__button > * {
       transform: none;
       transition: opacity 0.15s ease;
+    }
+
+    .ingredient-spotlight__button:hover > * {
+      transform: none;
     }
   }
 
