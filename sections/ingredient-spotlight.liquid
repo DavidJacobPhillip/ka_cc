@@ -1730,8 +1730,16 @@
          back, and nothing around the row moves. */
       padding-block: 0.6rem;
       margin-block: -0.6rem;
-      /* The open spice's height, so the row never changes height. */
-      min-height: 5.25rem;
+      /* A fixed height, not a minimum: exactly the open spice plus the
+         strip. With min-height the row followed the circles - it dipped
+         while two of them were mid-resize and swelled with the open one's
+         overshoot - and the section underneath rode up and down by up to
+         21px on every step of a brush. Now the circles bounce inside a box
+         that doesn't move, and anything that overshoots just overflows it
+         visibly. */
+      box-sizing: border-box;
+      height: calc(5.25rem + 1.2rem);
+      overflow: visible;
     }
 
     .ingredient-spotlight__button {
