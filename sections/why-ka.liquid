@@ -50,53 +50,60 @@
   style="{%- render 'spacing-style', settings: section.settings %}"
 >
   {%- comment -%}
-    The languages layout, from Santosh's second mockup: the names of the
-    languages scattered down both sides at slight tilts, the copy in the
-    middle, and beside the heading the letter ka in whichever script is
-    picked. On desktop pointing at a name picks it; on a phone, a tap does.
+    The languages layout, from Santosh's third mockup: the names zigzag down
+    the left at tilts, the copy is in the middle, and on the right the letter
+    ka in whichever language is picked, big, with two arrows at it and a note
+    underneath. On a phone the copy comes first, then the letter with the
+    names in two columns either side of it, then the closing line.
 
     Each row of the table is: glyph index into ka-rail-icon.liquid | name |
-    tilt | where the name sits across its column (0 = hard left, 1 = hard
-    right) | side. Order is the order the names run down each side.
+    tilt | where the name sits across its column on desktop (0 = hard left,
+    1 = hard right) | phone column (1 left, 3 right) | phone row.
 
-    Every name sits in its own row of its column, and grows with transform
-    from a point placed as far across the name as the name is across the
-    column - so even the longest name, picked, stays inside its column and
-    never runs into the names above and below.
+    The names are one list. On desktop it's a column of its own; on a phone
+    the list steps aside (display: contents) and each name drops into its
+    own cell of the section's grid, round the letter - which is why each
+    carries its phone cell here rather than relying on source order.
+
+    Every name grows with transform from a point placed as far across the
+    name as the name is across its column, so even the longest one, picked,
+    stays inside the column and clear of its neighbours.
   {%- endcomment -%}
   {%- if section.settings.show_languages -%}
     {%- liquid
-      assign table = '1|english|9|0.7|l;8|tamil|-11|0.05|l;3|hindi|0|0.3|l;9|kannada|-7|0.85|l;0|bengali|6|0.15|l;7|punjabi|10|0.6|l;10|urdu|-5|0.2|l;2|telugu|5|0.3|r;5|malayalam|-3|0.55|r;4|gujarati|-8|0.1|r;6|odia|10|0.75|r;11|meitei|-6|0.2|r;12|santali|8|0.6|r'
+      assign table = '1|english|14|0.62|1|1;8|tamil|-16|0.1|3|1;2|telugu|6|0.8|1|2;3|hindi|-2|0.04|3|2;5|malayalam|-5|0.62|1|3;9|kannada|5|0.04|3|3;0|bengali|-8|0.85|1|4;4|gujarati|3|0.12|3|4;7|punjabi|-5|0.72|1|5;6|odia|12|0.04|3|5;10|urdu|-10|0.8|1|6;11|meitei|4|0.12|3|6;12|santali|-6|0.62|1|7'
       assign rows = table | split: ';'
       assign start = section.settings.first_language | default: 'english'
-      assign sides = 'l,r' | split: ','
     -%}
     <div class="why-ka__layout" data-ka-langs>
-      {%- for side in sides -%}
-        <div class="why-ka__langs why-ka__langs--{{ side }}" role="group" aria-label="{{ section.settings.languages_label | default: 'Pick a language' | escape }}">
-          {%- for row in rows -%}
-            {%- assign f = row | split: '|' -%}
-            {%- if f[4] == side -%}
-              <div class="why-ka__slot" style="--tilt: {{ f[2] }}deg; --at: {{ f[3] }};">
-                <button
-                  type="button"
-                  class="why-ka__lang{% if f[1] == start %} is-active{% endif %}"
-                  data-ka-lang="{{ f[1] }}"
-                  aria-pressed="{% if f[1] == start %}true{% else %}false{% endif %}"
-                >
-                  {{ f[1] }}
-                </button>
-              </div>
-            {%- endif -%}
-          {%- endfor -%}
-        </div>
-      {%- endfor -%}
+      <div class="why-ka__langs" role="group" aria-label="{{ section.settings.languages_label | default: 'Pick a language' | escape }}">
+        {%- for row in rows -%}
+          {%- assign f = row | split: '|' -%}
+          <div class="why-ka__slot" style="--tilt: {{ f[2] }}deg; --at: {{ f[3] }}; --mcol: {{ f[4] }}; --mrow: {{ f[5] | plus: 1 }};">
+            <button
+              type="button"
+              class="why-ka__lang{% if f[1] == start %} is-active{% endif %}"
+              data-ka-lang="{{ f[1] }}"
+              aria-pressed="{% if f[1] == start %}true{% else %}false{% endif %}"
+            >
+              {{ f[1] }}
+            </button>
+          </div>
+        {%- endfor -%}
+      </div>
 
       <div class="why-ka__inner">
-        <div class="why-ka__head">
-          {%- if section.settings.heading != blank -%}
-            <h2 class="why-ka__heading">{{ section.settings.heading }}</h2>
-          {%- endif -%}
+        {%- if section.settings.heading != blank -%}
+          <h2 class="why-ka__heading">{{ section.settings.heading }}</h2>
+        {%- endif -%}
+
+        {%- if section.settings.body != blank -%}
+          <div class="why-ka__body rte">{{ section.settings.body }}</div>
+        {%- endif -%}
+      </div>
+
+      <div class="why-ka__feature">
+        <div class="why-ka__mark-wrap">
           <span class="why-ka__mark" role="img" aria-label="ka, in {{ start | capitalize }}" data-ka-mark>
             {%- for row in rows -%}
               {%- assign f = row | split: '|' -%}
@@ -105,10 +112,20 @@
               </span>
             {%- endfor -%}
           </span>
+
+          {%- comment -%} Two pen strokes at the letter, as in the mockup. {%- endcomment -%}
+          <svg class="why-ka__pen why-ka__pen--top" viewBox="0 0 48 72" fill="none" aria-hidden="true">
+            <path d="M44 3 C 40 22, 26 44, 7 66" />
+            <path d="M4.5 49 L 7 66 L 22 59.5" />
+          </svg>
+          <svg class="why-ka__pen why-ka__pen--curl" viewBox="0 0 64 150" fill="none" aria-hidden="true">
+            <path d="M52 146 C 26 140, 6 120, 4 92 C 2 60, 24 24, 58 5" />
+            <path d="M42 4 L 58 5 L 55 21" />
+          </svg>
         </div>
 
-        {%- if section.settings.body != blank -%}
-          <div class="why-ka__body rte">{{ section.settings.body }}</div>
+        {%- if section.settings.mark_note != blank -%}
+          <p class="why-ka__note">{{ section.settings.mark_note }}</p>
         {%- endif -%}
       </div>
     </div>
@@ -196,7 +213,7 @@
   .why-ka__layout {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 36rem) minmax(0, 1fr);
-    grid-template-areas: 'left text right';
+    grid-template-areas: 'langs text feature';
     column-gap: clamp(1.5rem, 3.5vw, 3.5rem);
   }
 
@@ -207,21 +224,17 @@
     align-self: center;
   }
 
-  .why-ka__langs--l {
-    grid-area: left;
-  }
-
-  .why-ka__langs--r {
-    grid-area: right;
-  }
-
-  /* One row per name, spread down the full height of the copy. */
+  /* Desktop: one zigzag column, spread down the height of the copy. */
   .why-ka__langs {
+    grid-area: langs;
     display: flex;
     flex-direction: column;
-    justify-content: space-around;
-    gap: 0.75rem;
-    padding-block: 0.5rem;
+    justify-content: space-between;
+    gap: 0.35rem;
+    padding-block: 0.25rem;
+    /* Thirteen tilted names need a little more height than the copy
+       beside them takes, or picked ones brush their neighbours. */
+    min-height: 40rem;
   }
 
   /* The row places its name across the column with two flexible spacers,
@@ -249,13 +262,13 @@
   .why-ka__lang {
     appearance: none;
     flex: none;
-    padding: 0.1rem 0.15rem;
+    padding: 0.05rem 0.15rem;
     border: 0;
     background: none;
     cursor: default;
     color: var(--color-primary, #cd643f);
     font-family: var(--font-heading--family);
-    font-size: clamp(1.6rem, 2.35vw, 2.3rem);
+    font-size: clamp(1.55rem, 2.15vw, 2.15rem);
     line-height: 1.1;
     white-space: nowrap;
     -webkit-tap-highlight-color: transparent;
@@ -273,28 +286,35 @@
     outline-offset: 4px;
   }
 
-  /* Picked: green, upright, and larger - like "malayalam" in the mockup. */
+  /* Picked: green, larger, and heavier - like "english" in the mockup,
+     which keeps its tilt. The heading face ships at one weight only, so
+     the extra weight is a hairline stroke rather than a faked bold. */
   .why-ka__lang.is-active {
     color: #2e6417;
-    transform: rotate(0deg) scale(1.38);
+    -webkit-text-stroke: 0.035em currentColor;
+    transform: rotate(var(--tilt, 0deg)) scale(1.24);
   }
 
-  .why-ka__head {
+  /* ---- The letter, its arrows and its note --- */
+
+  .why-ka__feature {
+    grid-area: feature;
+    align-self: center;
+    justify-self: center;
     display: flex;
+    flex-direction: column;
     align-items: center;
-    gap: clamp(1rem, 3vw, 2.5rem);
-    margin-block-end: 1.5rem;
   }
 
-  .why-ka__head .why-ka__heading {
-    margin: 0;
+  .why-ka__mark-wrap {
+    position: relative;
+    padding: 1.5rem 2.75rem 0.5rem 3.25rem;
   }
 
   /* All thirteen letters share one cell, so the box is as big as the
-     biggest and the heading never shifts when the letter changes. */
+     biggest and nothing around it shifts when the letter changes. */
   .why-ka__mark {
     display: grid;
-    flex: none;
     place-items: center;
     color: #2e6417;
     line-height: 0;
@@ -303,7 +323,7 @@
   .why-ka__letter {
     grid-area: 1 / 1;
     display: inline-flex;
-    zoom: 3.6;
+    zoom: 6.5;
     opacity: 0;
     transform: scale(0.75) rotate(-8deg);
     transition:
@@ -321,9 +341,46 @@
 
   @supports not (zoom: 2) {
     .why-ka__letter svg {
-      height: 4.5rem;
+      height: 9rem;
       width: auto;
     }
+  }
+
+  .why-ka__pen {
+    position: absolute;
+    overflow: visible;
+    pointer-events: none;
+  }
+
+  .why-ka__pen path {
+    stroke: var(--color-primary, #cd643f);
+    stroke-width: 2.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+  }
+
+  .why-ka__pen--top {
+    top: -0.75rem;
+    right: 0;
+    width: 2.75rem;
+  }
+
+  .why-ka__pen--curl {
+    left: 0;
+    bottom: -4.25rem;
+    width: 3.25rem;
+  }
+
+  .why-ka__note {
+    margin: 0.4rem 0 0 2.5rem;
+    font-family: var(--font-body--family);
+    font-size: clamp(1.05rem, 1.35vw, 1.3rem);
+    line-height: 1.3;
+    color: var(--color-primary, #cd643f);
+    letter-spacing: 0.02em;
+    transform: rotate(-4deg);
+    white-space: nowrap;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -334,29 +391,70 @@
     }
   }
 
-  /* Phone: the copy first, then the names in two columns underneath it,
-     just above the closing line. */
+  /* Phone: the copy, then the letter with the names in two columns round
+     it, then the closing line (which sits outside this grid). */
   @media screen and (max-width: 749px) {
     .why-ka__layout {
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-      grid-template-areas:
-        'text text'
-        'left right';
-      row-gap: 2rem;
-      column-gap: 1rem;
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+      grid-template-areas: none;
+      grid-template-rows: auto;
+      grid-auto-rows: auto;
+      row-gap: 0.6rem;
+      column-gap: 0.5rem;
     }
 
-    .why-ka__lang {
-      font-size: 1.4rem;
-      cursor: pointer;
+    .why-ka__layout .why-ka__inner {
+      grid-area: auto;
+      grid-column: 1 / -1;
+      grid-row: 1;
+      margin-block-end: 1.75rem;
     }
 
     .why-ka__langs {
-      gap: 0.9rem;
+      display: contents;
+    }
+
+    .why-ka__slot {
+      grid-column: var(--mcol);
+      grid-row: var(--mrow);
+    }
+
+    .why-ka__lang {
+      font-size: 1.3rem;
+      cursor: pointer;
+    }
+
+    .why-ka__lang.is-active {
+      transform: rotate(var(--tilt, 0deg)) scale(1.2);
+    }
+
+    .why-ka__feature {
+      grid-area: auto;
+      grid-column: 2;
+      grid-row: 2 / span 7;
+    }
+
+    .why-ka__mark-wrap {
+      padding: 1rem 1.6rem 0.25rem 1.9rem;
     }
 
     .why-ka__letter {
-      zoom: 2.5;
+      zoom: 3.6;
+    }
+
+    .why-ka__pen--top {
+      width: 1.75rem;
+      top: -0.25rem;
+    }
+
+    .why-ka__pen--curl {
+      width: 2rem;
+      bottom: -2.75rem;
+    }
+
+    .why-ka__note {
+      margin: 0.25rem 0 0 1.25rem;
+      font-size: 0.85rem;
     }
   }
 
@@ -494,7 +592,8 @@
   "settings": [
     { "type": "text", "id": "heading", "label": "Heading", "default": "Every Indian language begins with the same letter" },
     { "type": "richtext", "id": "body", "label": "Body" },
-    { "type": "checkbox", "id": "show_languages", "label": "Languages layout", "info": "Language names down both sides, and the letter ka in the picked language beside the heading.", "default": false },
+    { "type": "checkbox", "id": "show_languages", "label": "Languages layout", "info": "Language names down the left, the text in the middle, and the letter ka in the picked language on the right.", "default": false },
+    { "type": "text", "id": "mark_note", "label": "Note under the letter", "default": "here’s that special sound" },
     {
       "type": "select",
       "id": "first_language",
