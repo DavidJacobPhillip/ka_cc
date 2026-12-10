@@ -84,7 +84,16 @@
       </defs>
       <text class="wave-divider__text" fill="{{ text_color | default: '#cd643f' }}">
         <textPath href="#{{ path_id }}" xlink:href="#{{ path_id }}"{% if offset %} startOffset="{{ offset }}"{% endif %}>
-          {%- for i in (1..wave_repeat) -%}{{ wave_text }}&#160;&#160;{%- endfor -%}
+          {%- comment -%}
+            Copies are joined by the same " · " the phrases inside them use,
+            so the seam between one copy and the next reads like every other
+            break - it used to be two bare spaces, and the dot went missing
+            each time the text came round to "Reviews" again. A text that
+            already ends in its own dot keeps just the spaces.
+          {%- endcomment -%}
+          {%- assign wave_last = wave_text | strip | slice: -1 -%}
+          {%- if wave_last == '·' -%}{%- assign wave_join = '&#160;&#160;' -%}{%- else -%}{%- assign wave_join = '&#160;·&#160;' -%}{%- endif -%}
+          {%- for i in (1..wave_repeat) -%}{{ wave_text | strip }}{{ wave_join }}{%- endfor -%}
         </textPath>
       </text>
     {%- endif -%}

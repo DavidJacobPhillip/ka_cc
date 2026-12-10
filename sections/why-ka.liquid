@@ -58,9 +58,11 @@
 
     Each row of the table is: glyph index into ka-rail-icon.liquid | name |
     tilt | where the name sits across its column or cell (0 = hard left,
-    1 = hard right) | phone column (1 left, 2 middle, 3 right) | phone row.
-    On a phone the letter takes the middle of rows 2-4, so the names ring
-    it: three above, two down each side, three below and one under that.
+    1 = hard right) | phone column (1 left, 2 middle, 3 right) | phone row |
+    where the name sits across its phone cell. On a phone the letter and
+    its note take the middle of rows 2-5, so the names ring it: three
+    above, four down each side and two below - drawn in
+    toward the letter, so the ring stays tight however wide the screen.
 
     The names are one list. On desktop it's a column of its own; on a phone
     the list steps aside (display: contents) and each name drops into its
@@ -73,7 +75,7 @@
   {%- endcomment -%}
   {%- if section.settings.show_languages -%}
     {%- liquid
-      assign table = '1|english|14|0.62|2|1;8|tamil|-16|0.1|1|1;9|telugu|6|0.8|3|1;3|hindi|-2|0.04|1|2;5|malayalam|-5|0.62|3|2;4|kannada|5|0.04|1|3;0|bengali|-8|0.85|3|3;2|gujarati|3|0.12|1|4;7|punjabi|-5|0.72|3|4;6|odia|12|0.04|1|5;10|urdu|-10|0.8|2|5;11|meitei|4|0.12|3|5;12|santali|-6|0.62|2|6'
+      assign table = '1|english|14|0.62|2|1|0.5;8|tamil|-16|0.1|1|1|0.7;9|telugu|6|0.8|3|1|0.3;3|hindi|-2|0.04|1|2|0.85;5|malayalam|-5|0.62|3|2|0.2;4|kannada|5|0.04|1|3|0.55;0|bengali|-8|0.85|3|3|0.05;2|gujarati|3|0.12|1|4|0.3;7|punjabi|-5|0.72|3|4|0.45;6|odia|12|0.04|1|5|0.4;10|urdu|-10|0.8|1|6|0.95;11|meitei|4|0.12|3|5|0.4;12|santali|-6|0.62|3|6|0.05'
       assign rows = table | split: ';'
       assign start = section.settings.first_language | default: 'english'
     -%}
@@ -81,7 +83,7 @@
       <div class="why-ka__langs" role="group" aria-label="{{ section.settings.languages_label | default: 'Pick a language' | escape }}">
         {%- for row in rows -%}
           {%- assign f = row | split: '|' -%}
-          <div class="why-ka__slot" style="--tilt: {{ f[2] }}deg; --at: {{ f[3] }}; --mcol: {{ f[4] }}; --mrow: {{ f[5] | plus: 1 }};">
+          <div class="why-ka__slot" style="--tilt: {{ f[2] }}deg; --at: {{ f[3] }}; --mcol: {{ f[4] }}; --mrow: {{ f[5] | plus: 1 }}; --mat: {{ f[6] }};">
             <button
               type="button"
               class="why-ka__lang{% if f[1] == start %} is-active{% endif %}"
@@ -195,45 +197,87 @@
         let current = names.find((n) => n.classList.contains('is-active'))?.dataset.kaLang;
 
         /*
-          The arrows and the note follow the letter. The letters share a
-          baseline but not a size - Kannada is tall and narrow, Malayalam
-          short and wide - so pen marks fixed to the box pointed at air over
-          a short letter and crowded a wide one. Each letter's drawn ink is
-          measured once, as it looks when shown, and its edges are handed to
-          the CSS (--ka-l, --ka-t, --ka-r, px from the box's corner), which
-          keeps the marks a set distance off them.
+          The arrows follow the letter. The letters share a baseline but not
+          a shape - Kannada is tall and narrow, Malayalam short and wide - so
+          marks set off the letter's box sat a hair off one letter and far
+          off another (the box's corner is often air). Instead each letter's
+          outline is sampled, as it looks when shown, and each arrow's tip
+          is set a fixed step off the outline along the arrow's own line:
+          the top arrow off the point furthest up-and-right, the curl off
+          the leftmost ink at its height. The same gap, every
+          letter. Tips go to the CSS as px from the wrap's corner.
 
           Measured with is-measure, which puts a letter in its shown size
           with no transition for the moment of reading; it is still
           invisible, and nothing paints in between.
         */
         const wrapEl = wrap.querySelector('.why-ka__mark-wrap');
-        let edges = {};
+        const noteEl = wrap.querySelector('.why-ka__note');
+        // Each arrow's direction of travel at the tip, from the artwork.
+        const TOP_U = [-0.564, 0.826];
+        const CURL_U = [0.723, -0.691];
+        let tips = {};
+        const outline = (l, box) => {
+          const pts = [];
+          l.querySelectorAll('path').forEach((pth) => {
+            const r = pth.getBoundingClientRect();
+            const bb = pth.getBBox();
+            if (!r.width || !bb.width) return;
+            const sx = r.width / bb.width, sy = r.height / bb.height;
+            const len = pth.getTotalLength();
+            const n = 180;
+            for (let i = 0; i < n; i++) {
+              const q = pth.getPointAtLength((len * i) / n);
+              pts.push([r.left - box.left + (q.x - bb.x) * sx, r.top - box.top + (q.y - bb.y) * sy]);
+            }
+          });
+          return pts;
+        };
         const measure = () => {
-          if (!wrapEl) return;
+          if (!wrapEl || !mark) return;
           const box = wrapEl.getBoundingClientRect();
-          if (!box.width) return;
-          edges = {};
+          const kw = mark.getBoundingClientRect().width;
+          if (!box.width || !kw) return;
+          const gapTop = Math.max(kw * 0.07, 10), gapCurl = Math.max(kw * 0.06, 9);
+          tips = {};
           letters.forEach((l) => {
             l.classList.add('is-measure');
-            let t = Infinity, lft = Infinity, r = -Infinity;
-            l.querySelectorAll('path').forEach((pth) => {
-              const b = pth.getBoundingClientRect();
-              if (!b.width) return;
-              t = Math.min(t, b.top);
-              lft = Math.min(lft, b.left);
-              r = Math.max(r, b.right);
-            });
+            const pts = outline(l, box);
             l.classList.remove('is-measure');
-            if (isFinite(t)) edges[l.dataset.kaLetter] = [lft - box.left, t - box.top, r - box.left];
+            if (!pts.length) return;
+            let s = pts[0], best = -Infinity;
+            pts.forEach((p) => {
+              const d = p[0] * -TOP_U[0] + p[1] * -TOP_U[1];
+              if (d > best) { best = d; s = p; }
+            });
+            const top = [s[0] - TOP_U[0] * gapTop, s[1] - TOP_U[1] * gapTop];
+            // The note hangs a set step under the letter's foot, clear of
+            // it, and the curl's tail meets the note - which fixes how high
+            // the curl's tip is. Its tip then sits the gap left of the
+            // letter's ink at that height and below.
+            const b = Math.max(...pts.map((p) => p[1]));
+            const rise = noteEl ? noteEl.offsetHeight + noteEl.offsetWidth * 0.07 : 0;
+            const tipY = b + kw * 0.05 + rise - kw * 0.537 * 0.979 - kw * 0.01;
+            const near = pts.filter((p) => p[1] >= tipY - kw * 0.12);
+            const minX = Math.min(...(near.length ? near : pts).map((p) => p[0]));
+            const curl = [minX - CURL_U[0] * gapCurl, tipY];
+            // Then slid in or out until its nearest ink is the gap away, so
+            // an undercut letter doesn't leave it hanging further off.
+            for (let k = 0; k < 4; k++) {
+              let d = Infinity;
+              pts.forEach((p) => { d = Math.min(d, Math.hypot(p[0] - curl[0], p[1] - curl[1])); });
+              curl[0] = Math.min(curl[0] + (d - gapCurl), minX - kw * 0.02);
+            }
+            tips[l.dataset.kaLetter] = [top, curl];
           });
         };
         const place = (lang) => {
-          const e = edges[lang];
+          const e = tips[lang];
           if (!wrapEl || !e) return;
-          wrapEl.style.setProperty('--ka-l', e[0].toFixed(1) + 'px');
-          wrapEl.style.setProperty('--ka-t', e[1].toFixed(1) + 'px');
-          wrapEl.style.setProperty('--ka-r', e[2].toFixed(1) + 'px');
+          wrapEl.style.setProperty('--ka-tx', e[0][0].toFixed(1) + 'px');
+          wrapEl.style.setProperty('--ka-ty', e[0][1].toFixed(1) + 'px');
+          wrapEl.style.setProperty('--ka-cx', e[1][0].toFixed(1) + 'px');
+          wrapEl.style.setProperty('--ka-cy', e[1][1].toFixed(1) + 'px');
         };
         const settle = () => {
           measure();
@@ -478,10 +522,11 @@
     }
   }
 
-  /* Placed off the shown letter's ink (see the script): the top arrow a
-     set step above and right of its top-right corner, the curl and the
-     note a set step left of its left edge. The fallbacks are the English
-     letter's, for the moment before the script has measured. */
+  /* Each arrow is placed by its tip, which the script sets a fixed step
+     off the shown letter's outline (--ka-tx/ty, --ka-cx/cy). The tip's
+     place in its own drawing is fixed: 4.7% across, 93.6% down for the top
+     arrow; 97.8% across, 1.1% down for the curl. The fallbacks are about
+     the English letter's, for the moment before the script has measured. */
   .why-ka__pen--top,
   .why-ka__pen--curl,
   .why-ka__note {
@@ -491,26 +536,27 @@
   }
 
   .why-ka__pen--top {
-    left: calc(var(--ka-r, var(--ka-w)) + var(--ka-w) * 0.06);
-    top: calc(var(--ka-t, var(--ka-w) * 0.28) - var(--ka-w) * 0.36);
-    width: calc(var(--ka-w) * 0.17);
+    --pw: calc(var(--ka-w) * 0.17);
+    width: var(--pw);
+    left: calc(var(--ka-tx, var(--ka-w) * 1.02) - var(--pw) * 0.047);
+    top: calc(var(--ka-ty, var(--ka-w) * 0.2) - var(--pw) * 1.469 * 0.936);
   }
 
   .why-ka__pen--curl {
-    left: calc(var(--ka-l, 0px) - var(--ka-w) * 0.3);
-    top: 78%;
-    width: calc(var(--ka-w) * 0.22);
+    --pw: calc(var(--ka-w) * 0.22);
+    width: var(--pw);
+    left: calc(var(--ka-cx, var(--ka-w) * -0.06) - var(--pw) * 0.978);
+    top: calc(var(--ka-cy, var(--ka-w) * 0.75) - var(--pw) * 2.442 * 0.011);
   }
 
   /* Starts just after the curl's tail and sits on it, as in the
-     prototype. The tail is at 79.5% across and 99% down the curl's own
-     box, so these follow from the curl's left/top/width below: left is
-     -34% + 0.795 x 22% plus a small gap; the foot of the line is the
-     tail's height, 78% of the letter + 0.99 x the curl's height. */
+     prototype: the tail is 79.5% across and 99% down the curl's box, so
+     the note's left and foot follow from the curl's tip above. */
   .why-ka__note {
+    --pw: calc(var(--ka-w) * 0.22);
     position: absolute;
-    left: calc(var(--ka-l, 0px) - var(--ka-w) * 0.06);
-    top: calc(78% + var(--ka-w) * 0.55);
+    left: calc(var(--ka-cx, var(--ka-w) * -0.06) - var(--pw) * (0.978 - 0.795) + var(--ka-w) * 0.04);
+    top: calc(var(--ka-cy, var(--ka-w) * 0.75) + var(--pw) * 2.442 * (0.99 - 0.011) + var(--ka-w) * 0.01);
     translate: 0 -100%;
     margin: 0;
     font-family: var(--font-body--family);
@@ -564,6 +610,14 @@
       grid-row: var(--mrow);
     }
 
+    .why-ka__slot::before {
+      flex-grow: var(--mat, var(--at, 0));
+    }
+
+    .why-ka__slot::after {
+      flex-grow: calc(1 - var(--mat, var(--at, 0)));
+    }
+
     .why-ka__lang {
       font-size: 1.3rem;
       cursor: pointer;
@@ -576,29 +630,43 @@
     .why-ka__feature {
       grid-area: auto;
       grid-column: 2;
-      grid-row: 3 / span 3;
+      grid-row: 3 / span 4;
       align-self: center;
     }
 
-    /* The letter alone here - no arrows, no note. */
+    /* The curl and the note come along, under the letter; the top arrow
+       would only reach up into the names above, so it stays home. Room is
+       kept left for the curl and below for the note. */
     .why-ka__mark-wrap {
       --ka-w: 7rem;
-      margin: 0.75rem 0.5rem;
+      --note-fs: 0.85rem;
+      margin: 0.5rem 0.4rem calc(var(--ka-w) * 0.13 + var(--note-fs) * 2.6 + 0.25rem) calc(var(--ka-w) * 0.3);
+    }
+
+    /* Two lines, about the letter's width: on one line it ran out past
+       the letter into the names beside it. */
+    .why-ka__note {
+      font-size: var(--note-fs);
+      white-space: normal;
+      text-wrap: balance;
+      width: calc(var(--ka-w) * 1.1);
     }
 
     @media (max-width: 374px) {
       .why-ka__mark-wrap {
         --ka-w: 6.25rem;
-        margin-inline: 0.9rem;
       }
 
       .why-ka__letter {
         zoom: 3.4;
       }
+
+      .why-ka__lang {
+        font-size: 1.15rem;
+      }
     }
 
-    .why-ka__pen,
-    .why-ka__note {
+    .why-ka__pen--top {
       display: none;
     }
 
@@ -626,7 +694,8 @@
 
     .why-ka__mark-wrap {
       --ka-w: 10rem;
-      margin: 1.25rem 1.5rem;
+      --note-fs: 1.05rem;
+      margin: 0.75rem 1rem calc(var(--ka-w) * 0.13 + var(--note-fs) * 2.6 + 0.25rem) calc(var(--ka-w) * 0.3);
     }
 
     .why-ka__letter {
