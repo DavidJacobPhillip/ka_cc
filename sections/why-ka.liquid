@@ -194,6 +194,52 @@
         const mark = wrap.querySelector('[data-ka-mark]');
         let current = names.find((n) => n.classList.contains('is-active'))?.dataset.kaLang;
 
+        /*
+          The arrows and the note follow the letter. The letters share a
+          baseline but not a size - Kannada is tall and narrow, Malayalam
+          short and wide - so pen marks fixed to the box pointed at air over
+          a short letter and crowded a wide one. Each letter's drawn ink is
+          measured once, as it looks when shown, and its edges are handed to
+          the CSS (--ka-l, --ka-t, --ka-r, px from the box's corner), which
+          keeps the marks a set distance off them.
+
+          Measured with is-measure, which puts a letter in its shown size
+          with no transition for the moment of reading; it is still
+          invisible, and nothing paints in between.
+        */
+        const wrapEl = wrap.querySelector('.why-ka__mark-wrap');
+        let edges = {};
+        const measure = () => {
+          if (!wrapEl) return;
+          const box = wrapEl.getBoundingClientRect();
+          if (!box.width) return;
+          edges = {};
+          letters.forEach((l) => {
+            l.classList.add('is-measure');
+            let t = Infinity, lft = Infinity, r = -Infinity;
+            l.querySelectorAll('path').forEach((pth) => {
+              const b = pth.getBoundingClientRect();
+              if (!b.width) return;
+              t = Math.min(t, b.top);
+              lft = Math.min(lft, b.left);
+              r = Math.max(r, b.right);
+            });
+            l.classList.remove('is-measure');
+            if (isFinite(t)) edges[l.dataset.kaLetter] = [lft - box.left, t - box.top, r - box.left];
+          });
+        };
+        const place = (lang) => {
+          const e = edges[lang];
+          if (!wrapEl || !e) return;
+          wrapEl.style.setProperty('--ka-l', e[0].toFixed(1) + 'px');
+          wrapEl.style.setProperty('--ka-t', e[1].toFixed(1) + 'px');
+          wrapEl.style.setProperty('--ka-r', e[2].toFixed(1) + 'px');
+        };
+        const settle = () => {
+          measure();
+          place(current);
+        };
+
         const pick = (lang) => {
           if (lang === current) return;
           current = lang;
@@ -203,6 +249,7 @@
             n.setAttribute('aria-pressed', on ? 'true' : 'false');
           });
           letters.forEach((l) => l.classList.toggle('is-active', l.dataset.kaLetter === lang));
+          place(lang);
           if (mark) mark.setAttribute('aria-label', 'ka, in ' + lang.charAt(0).toUpperCase() + lang.slice(1));
         };
 
@@ -213,6 +260,10 @@
           n.addEventListener('click', () => pick(n.dataset.kaLang));
           n.addEventListener('focus', () => pick(n.dataset.kaLang));
         });
+
+        settle();
+        if (document.fonts && document.fonts.ready) document.fonts.ready.then(settle);
+        window.addEventListener('resize', settle);
       });
     })();
   </script>
@@ -331,7 +382,10 @@
     --ka-w: 10rem;
 
     position: relative;
-    margin: calc(var(--ka-w) * 0.24) calc(var(--ka-w) * 0.27) calc(var(--ka-w) * 0.62) calc(var(--ka-w) * 0.34);
+    /* Room for the marks round the largest letter each way: the tallest
+       (Kannada) needs the top arrow above it, the widest (Malayalam) the
+       curl to its left and the arrow to its right. */
+    margin: calc(var(--ka-w) * 0.42) calc(var(--ka-w) * 0.33) calc(var(--ka-w) * 0.62) calc(var(--ka-w) * 0.36);
   }
 
   /* All thirteen letters share one cell, so the box is as big as the
@@ -369,6 +423,11 @@
     transition:
       opacity 0.22s ease,
       transform 0.45s cubic-bezier(0.34, 1.5, 0.64, 1);
+  }
+
+  .why-ka__letter.is-measure {
+    transition: none !important;
+    transform: scale(var(--ka-lift, 1)) !important;
   }
 
   /* Every script is drawn to the same area, which keeps the rail even -
@@ -419,16 +478,28 @@
     }
   }
 
+  /* Placed off the shown letter's ink (see the script): the top arrow a
+     set step above and right of its top-right corner, the curl and the
+     note a set step left of its left edge. The fallbacks are the English
+     letter's, for the moment before the script has measured. */
+  .why-ka__pen--top,
+  .why-ka__pen--curl,
+  .why-ka__note {
+    transition:
+      left 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+      top 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
   .why-ka__pen--top {
-    left: 108%;
-    top: -26%;
-    width: 17%;
+    left: calc(var(--ka-r, var(--ka-w)) + var(--ka-w) * 0.06);
+    top: calc(var(--ka-t, var(--ka-w) * 0.28) - var(--ka-w) * 0.36);
+    width: calc(var(--ka-w) * 0.17);
   }
 
   .why-ka__pen--curl {
-    left: -34%;
+    left: calc(var(--ka-l, 0px) - var(--ka-w) * 0.3);
     top: 78%;
-    width: 22%;
+    width: calc(var(--ka-w) * 0.22);
   }
 
   /* Starts just after the curl's tail and sits on it, as in the
@@ -438,7 +509,7 @@
      tail's height, 78% of the letter + 0.99 x the curl's height. */
   .why-ka__note {
     position: absolute;
-    left: -10%;
+    left: calc(var(--ka-l, 0px) - var(--ka-w) * 0.06);
     top: calc(78% + var(--ka-w) * 0.55);
     translate: 0 -100%;
     margin: 0;
@@ -455,7 +526,10 @@
   @media (prefers-reduced-motion: reduce) {
     .why-ka__lang,
     .why-ka__letter,
-    .why-ka__letter.is-active {
+    .why-ka__letter.is-active,
+    .why-ka__pen--top,
+    .why-ka__pen--curl,
+    .why-ka__note {
       transition: none;
     }
   }
