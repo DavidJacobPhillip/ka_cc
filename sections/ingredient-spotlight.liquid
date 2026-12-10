@@ -1204,6 +1204,10 @@
   .ingredient-spotlight__bg {
     position: relative;
     overflow: hidden;
+    /* A warm off-white of its own, set apart from the white sections
+       either side. It bleeds under the wave with the scatter (below), so
+       the curve's troughs carry it too. */
+    background-color: #faf6f2;
     /*
       The backdrop bleeds below the section instead of stopping at it.
 
@@ -1287,8 +1291,8 @@
      against -webkit-text-stroke at the same size and the real weight read
      cleaner. */
   .ingredient-spotlight .ingredient-spotlight__heading.h2 {
-    color: var(--color-primary, currentColor);
-    font-weight: 700;
+    color: var(--kcc-ingredient-selected);
+    font-weight: 400;
     /* Font-size has to live here too, at this specificity. The theme's
        "h2, .h2.h2, ..." sets font-size at (0,2,0) and this element carries
        both .ingredient-spotlight__heading and .h2, so the plain single-class
@@ -1458,9 +1462,9 @@
   .ingredient-spotlight__name {
     margin: 0;
     text-align: center;
-    /* Green, as in the artwork - and the same green the selected button ring
-       goes, so the name and the tile you pressed read as one thing. */
-    color: var(--kcc-ingredient-selected);
+    /* Terracotta, the brand's main colour. The section heading above is
+       the green now, so the two no longer share a colour or compete. */
+    color: var(--color-primary, #cd643f);
     /* 4.5rem is the ceiling, not a taste call: "Black pepper", the longest of
        the nine, measures 500px at a 100px font, and the text block is 23rem.
        Any larger and two of the nine wrap to a second line while the other
@@ -1473,7 +1477,9 @@
        is the ceiling that keeps the ceiling: "Black pepper", the longest of
        the nine, measures 500px at a 100px font, so it takes 220px of the
        302px column and still does not wrap. */
-    font-size: clamp(2.75rem, 5.6vw, 4.5rem);
+    /* Smaller than it was (2.75-4.5rem), at Santosh's ask: the name is a
+       label for the drawing, not a second headline. */
+    font-size: clamp(2.1rem, 4.2vw, 3.5rem);
     line-height: 1.02;
   }
 
@@ -1757,15 +1763,19 @@
      The tap target is the whole slot, not the shrunken ring, so a closed
      spice is still a full-size target for a thumb. */
   @media screen and (max-width: 749px) {
+    /* Tighter than it was. The slots were 59px with the closed rings
+       scaled to two-thirds of that, which left ~26px of air between rings
+       - the row read as nine loose dots. Narrower slots, fuller rings:
+       ~15px between them, and each slot is still a 51px target. */
     .ingredient-spotlight__buttons {
-      --kcc-ing-button-gap: clamp(0.25rem, 1.6vw, 0.5rem);
-      max-width: 23rem;
+      --kcc-ing-button-gap: 0.25rem;
+      max-width: 17.5rem;
       margin-inline: auto;
     }
 
     .ingredient-spotlight__button:not(.is-active)::before,
     .ingredient-spotlight__button:not(.is-active) > * {
-      transform: scale(0.66);
+      transform: scale(0.78);
     }
 
     .ingredient-spotlight__button {
@@ -2006,7 +2016,16 @@
     }
 
     .ingredient-spotlight__buttons {
-      margin-block-start: 1.5rem;
+      margin-block-start: 1rem;
+    }
+
+    /* All nine panels share one cell, sized by the tallest (coffee, whose
+       text runs longest). The others' drawings used to sit straight under
+       their text with ~50px of empty cell below - a tight gap above the
+       drawing and a gaping one under it. Centred in the cell, the slack
+       splits either side. */
+    .ingredient-spotlight__image {
+      align-self: center;
     }
 
     /* Centred here, left-aligned on a desktop. There the block sits under a

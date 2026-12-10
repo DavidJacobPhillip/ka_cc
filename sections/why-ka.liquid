@@ -336,9 +336,14 @@
 
   /* All thirteen letters share one cell, so the box is as big as the
      biggest and nothing around it shifts when the letter changes. */
+  /* Sat on a shared baseline, not centred. Centred, every script landed
+     at a different height - Kannada fills the box top to bottom, Malayalam
+     is a short wide band through the middle - so the letter seemed to jump
+     each time it changed. On a common foot they read as one letter written
+     thirteen ways, the way type sits on a line. */
   .why-ka__mark {
     display: grid;
-    place-items: center;
+    place-items: end center;
     width: var(--ka-w);
     color: #2e6417;
     line-height: 0;
@@ -350,6 +355,9 @@
     zoom: 5.7;
     opacity: 0;
     transform: scale(0.75) rotate(-8deg);
+    /* Grows from its foot, so it lands on the baseline rather than
+       settling onto it. */
+    transform-origin: 50% 100%;
     transition:
       opacity 0.18s ease,
       transform 0.18s ease;
@@ -368,6 +376,9 @@
      size it read as smaller than the rest. A lift here only. */
   .why-ka__letter[data-ka-letter='malayalam'] {
     --ka-lift: 1.12;
+    /* Its drawing sits a little high in its own frame; this puts its foot
+       on the shared baseline with the rest. */
+    translate: 0 7.5%;
   }
 
   @supports not (zoom: 2) {
