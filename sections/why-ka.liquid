@@ -53,12 +53,14 @@
     The languages layout, from Santosh's third mockup: the names zigzag down
     the left at tilts, the copy is in the middle, and on the right the letter
     ka in whichever language is picked, big, with two arrows at it and a note
-    underneath. On a phone the copy comes first, then the letter with the
-    names in two columns either side of it, then the closing line.
+    underneath. On a phone or a tablet the copy comes first, then the letter
+    alone with the names all round it, then the closing line.
 
     Each row of the table is: glyph index into ka-rail-icon.liquid | name |
-    tilt | where the name sits across its column on desktop (0 = hard left,
-    1 = hard right) | phone column (1 left, 3 right) | phone row.
+    tilt | where the name sits across its column or cell (0 = hard left,
+    1 = hard right) | phone column (1 left, 2 middle, 3 right) | phone row.
+    On a phone the letter takes the middle of rows 2-4, so the names ring
+    it: three above, two down each side, three below and one under that.
 
     The names are one list. On desktop it's a column of its own; on a phone
     the list steps aside (display: contents) and each name drops into its
@@ -71,7 +73,7 @@
   {%- endcomment -%}
   {%- if section.settings.show_languages -%}
     {%- liquid
-      assign table = '1|english|14|0.62|1|1;8|tamil|-16|0.1|3|1;2|telugu|6|0.8|1|2;3|hindi|-2|0.04|3|2;5|malayalam|-5|0.62|1|3;9|kannada|5|0.04|3|3;0|bengali|-8|0.85|1|4;4|gujarati|3|0.12|3|4;7|punjabi|-5|0.72|1|5;6|odia|12|0.04|3|5;10|urdu|-10|0.8|1|6;11|meitei|4|0.12|3|6;12|santali|-6|0.62|1|7'
+      assign table = '1|english|14|0.62|2|1;8|tamil|-16|0.1|1|1;2|telugu|6|0.8|3|1;3|hindi|-2|0.04|1|2;5|malayalam|-5|0.62|3|2;4|kannada|5|0.04|1|3;0|bengali|-8|0.85|3|3;9|gujarati|3|0.12|1|4;7|punjabi|-5|0.72|3|4;6|odia|12|0.04|1|5;10|urdu|-10|0.8|2|5;11|meitei|4|0.12|3|5;12|santali|-6|0.62|2|6'
       assign rows = table | split: ';'
       assign start = section.settings.first_language | default: 'english'
     -%}
@@ -113,21 +115,30 @@
             {%- endfor -%}
           </span>
 
-          {%- comment -%} Two pen strokes at the letter, as in the mockup. {%- endcomment -%}
-          <svg class="why-ka__pen why-ka__pen--top" viewBox="0 0 48 72" fill="none" aria-hidden="true">
-            <path d="M44 3 C 40 22, 26 44, 7 66" />
-            <path d="M4.5 49 L 7 66 L 22 59.5" />
+          {%- comment -%}
+            Santosh's two arrows, from the 12-9-26 prototype SVG, placed
+            round the letter where the prototype has them.
+          {%- endcomment -%}
+          <svg class="why-ka__pen why-ka__pen--top" viewBox="630 136 64 94" aria-hidden="true">
+            <path d="M 682.535156 154.070312 C 691.195312 142.523438 693.292969 141.160156 691.207031 138.988281 C 686.378906 133.929688 680.046875 151.230469 638.875 210.425781 C 639.128906 201.878906 638.671875 193.320312 637.992188 184.789062 C 637.609375 181.347656 632.421875 181.914062 632.726562 185.34375 C 633.457031 195.535156 634.328125 207.597656 633.089844 218.554688 C 631.695312 220.398438 630.726562 222.59375 632.730469 223.746094 C 632.980469 229.199219 636.6875 229.152344 639.585938 226.074219 C 666.953125 202.125 675.429688 206.121094 672.519531 200.855469 C 670.136719 197.394531 665.867188 201.84375 663.074219 202.757812 C 634.242188 217.082031 623.773438 245.394531 682.535156 154.070312 Z M 682.535156 154.070312" />
           </svg>
-          <svg class="why-ka__pen why-ka__pen--curl" viewBox="0 0 64 150" fill="none" aria-hidden="true">
-            <path d="M52 146 C 26 140, 6 120, 4 92 C 2 60, 24 24, 58 5" />
-            <path d="M42 4 L 58 5 L 55 21" />
+          <svg class="why-ka__pen why-ka__pen--curl" viewBox="234 388 77 188" aria-hidden="true">
+            <path d="M 296.171875 408.640625 C 293.039062 409.402344 291.039062 411.234375 289.097656 413.207031 C 286.414062 415.9375 283.515625 418.457031 280.796875 421.152344 C 276.953125 424.960938 273.09375 428.757812 269.410156 432.714844 C 260.285156 442.527344 253.175781 453.675781 247.773438 465.917969 C 247.066406 467.515625 246.492188 469.175781 245.730469 470.742188 C 240.863281 480.753906 239.554688 491.414062 240.105469 502.359375 C 240.550781 511.320312 242.613281 519.964844 245.957031 528.292969 C 246.929688 530.71875 247.871094 533.171875 249.03125 535.511719 C 251.539062 540.550781 254.632812 545.167969 259.089844 548.742188 C 260.863281 550.160156 262.566406 551.660156 264.320312 553.105469 C 273.007812 560.273438 282.332031 566.324219 293.265625 569.539062 C 294.101562 569.785156 295.03125 569.90625 295.734375 570.363281 C 296.375 570.78125 297.15625 571.566406 297.1875 572.21875 C 297.238281 573.335938 296.300781 574.175781 295.171875 574.21875 C 294.164062 574.257812 293.109375 573.972656 292.121094 573.671875 C 281.277344 570.355469 271.667969 564.789062 262.957031 557.59375 C 261.207031 556.148438 259.515625 554.625 257.707031 553.257812 C 251.402344 548.492188 247.171875 542.191406 243.960938 535.085938 C 239.746094 525.777344 236.933594 516.023438 236.027344 505.898438 C 235.085938 495.441406 235.476562 485.023438 239.324219 474.941406 C 242.949219 465.441406 247.226562 456.277344 252.402344 447.558594 C 256.605469 440.476562 261.972656 434.207031 267.628906 428.257812 C 272.066406 423.589844 276.1875 418.550781 281.570312 414.84375 C 282.277344 414.355469 282.898438 413.695312 283.4375 413.015625 C 286.175781 409.566406 289.476562 406.742188 292.960938 404.085938 C 294.125 403.199219 295.070312 402.027344 295.710938 400.453125 C 291.675781 402.429688 287.695312 404.523438 283.59375 406.351562 C 278.179688 408.765625 272.703125 411.050781 267.183594 413.222656 C 265.433594 413.914062 263.476562 414.113281 261.59375 414.40625 C 261.222656 414.464844 260.480469 413.988281 260.398438 413.640625 C 260.253906 413.050781 260.261719 412.132812 260.625 411.773438 C 261.34375 411.058594 262.277344 410.425781 263.238281 410.113281 C 276.261719 405.878906 288.21875 399.351562 300.28125 393.042969 C 302.136719 392.074219 304.054688 391.222656 305.9375 390.308594 C 307.136719 389.726562 308.304688 389.605469 309.289062 390.664062 C 310.289062 391.738281 309.984375 392.953125 309.382812 394.066406 C 308.140625 396.371094 306.910156 398.691406 305.511719 400.90625 C 300.339844 409.089844 296.839844 418.007812 293.828125 427.152344 C 293.175781 429.128906 292.367188 431.066406 291.453125 432.9375 C 291.234375 433.382812 290.109375 433.855469 289.753906 433.664062 C 289.125 433.324219 288.367188 432.476562 288.378906 431.855469 C 288.40625 430.488281 288.738281 429.082031 289.191406 427.777344 C 291.085938 422.339844 293.070312 416.933594 295.035156 411.523438 C 295.386719 410.550781 295.789062 409.601562 296.171875 408.640625 Z M 296.171875 408.640625" />
           </svg>
-        </div>
 
-        {%- if section.settings.mark_note != blank -%}
-          <p class="why-ka__note">{{ section.settings.mark_note }}</p>
-        {%- endif -%}
+          {%- if section.settings.mark_note != blank -%}
+            <p class="why-ka__note">{{ section.settings.mark_note }}</p>
+          {%- endif -%}
+        </div>
       </div>
+
+      {%- comment -%}
+        The closing line is part of this grid in the languages layout, so the
+        names can run from the top of the heading down to it.
+      {%- endcomment -%}
+      {%- if section.settings.closing != blank -%}
+        <p class="why-ka__closing why-ka__closing--grid">{{ section.settings.closing }}</p>
+      {%- endif -%}
     </div>
   {%- else -%}
   <div class="why-ka__inner">
@@ -162,7 +173,7 @@
     {%- endif -%}
   {%- endif -%}
 
-  {%- if section.settings.closing != blank -%}
+  {%- if section.settings.closing != blank and section.settings.show_languages == false -%}
     <p class="why-ka__closing">{{ section.settings.closing }}</p>
   {%- endif -%}
 </div>
@@ -212,9 +223,15 @@
 
   .why-ka__layout {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 36rem) minmax(0, 1fr);
-    grid-template-areas: 'langs text feature';
-    column-gap: clamp(1.5rem, 3.5vw, 3.5rem);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 34rem) minmax(0, 1fr);
+    grid-template-areas:
+      'langs text feature'
+      'langs closing feature';
+    column-gap: 3rem;
+  }
+
+  .why-ka__closing--grid {
+    grid-area: closing;
   }
 
   .why-ka__layout .why-ka__inner {
@@ -231,10 +248,10 @@
     flex-direction: column;
     justify-content: space-between;
     gap: 0.35rem;
+    /* From the top of the heading to the foot of the closing line - the
+       names are centred on the copy and the closing together, and add no
+       height of their own above the heading. */
     padding-block: 0.25rem;
-    /* Thirteen tilted names need a little more height than the copy
-       beside them takes, or picked ones brush their neighbours. */
-    min-height: 40rem;
   }
 
   /* The row places its name across the column with two flexible spacers,
@@ -268,7 +285,7 @@
     cursor: default;
     color: var(--color-primary, #cd643f);
     font-family: var(--font-heading--family);
-    font-size: clamp(1.55rem, 2.15vw, 2.15rem);
+    font-size: clamp(1.5rem, 2.05vw, 2.15rem);
     line-height: 1.1;
     white-space: nowrap;
     -webkit-tap-highlight-color: transparent;
@@ -301,14 +318,20 @@
     grid-area: feature;
     align-self: center;
     justify-self: center;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
   }
 
+  /* The wrap is exactly the letter's box; the arrows and the note hang off
+     it at the prototype's proportions (as fractions of the letter), and
+     its margins reserve the room they take. */
+  /* --ka-w is the English ka's width (28.08 units at zoom 1), and the
+     letter, arrows and note together take about 1.6 of it - sized to fill
+     the side column. Wider scripts run up to 15% over, into the margin
+     kept round it. */
   .why-ka__mark-wrap {
+    --ka-w: 10rem;
+
     position: relative;
-    padding: 1.5rem 2.75rem 0.5rem 3.25rem;
+    margin: calc(var(--ka-w) * 0.24) calc(var(--ka-w) * 0.27) calc(var(--ka-w) * 0.62) calc(var(--ka-w) * 0.34);
   }
 
   /* All thirteen letters share one cell, so the box is as big as the
@@ -316,6 +339,7 @@
   .why-ka__mark {
     display: grid;
     place-items: center;
+    width: var(--ka-w);
     color: #2e6417;
     line-height: 0;
   }
@@ -323,7 +347,7 @@
   .why-ka__letter {
     grid-area: 1 / 1;
     display: inline-flex;
-    zoom: 6.5;
+    zoom: 5.7;
     opacity: 0;
     transform: scale(0.75) rotate(-8deg);
     transition:
@@ -341,7 +365,7 @@
 
   @supports not (zoom: 2) {
     .why-ka__letter svg {
-      height: 9rem;
+      height: 10rem;
       width: auto;
     }
   }
@@ -350,36 +374,43 @@
     position: absolute;
     overflow: visible;
     pointer-events: none;
+    fill: var(--color-primary, #cd643f);
   }
 
-  .why-ka__pen path {
-    stroke: var(--color-primary, #cd643f);
-    stroke-width: 2.4;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-    vector-effect: non-scaling-stroke;
+  @media screen and (min-width: 1400px) {
+    .why-ka__mark-wrap {
+      --ka-w: 13rem;
+    }
+
+    .why-ka__letter {
+      zoom: 7.4;
+    }
   }
 
   .why-ka__pen--top {
-    top: -0.75rem;
-    right: 0;
-    width: 2.75rem;
+    left: 108%;
+    top: -26%;
+    width: 17%;
   }
 
   .why-ka__pen--curl {
-    left: 0;
-    bottom: -4.25rem;
-    width: 3.25rem;
+    left: -34%;
+    top: 78%;
+    width: 22%;
   }
 
   .why-ka__note {
-    margin: 0.4rem 0 0 2.5rem;
+    position: absolute;
+    left: -4%;
+    top: calc(100% + var(--ka-w) * 0.2);
+    margin: 0;
     font-family: var(--font-body--family);
-    font-size: clamp(1.05rem, 1.35vw, 1.3rem);
+    font-size: calc(var(--ka-w) * 0.098);
     line-height: 1.3;
     color: var(--color-primary, #cd643f);
     letter-spacing: 0.02em;
     transform: rotate(-4deg);
+    transform-origin: 0 100%;
     white-space: nowrap;
   }
 
@@ -391,9 +422,11 @@
     }
   }
 
-  /* Phone: the copy, then the letter with the names in two columns round
-     it, then the closing line (which sits outside this grid). */
-  @media screen and (max-width: 749px) {
+  /* Phone and tablet: the copy, then the letter with the names all round
+     it, then the closing line. The three columns of the desktop are too
+     narrow below 1200px for the names and the letter - on an iPad they
+     ran into the copy. */
+  @media screen and (max-width: 1199px) {
     .why-ka__layout {
       grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
       grid-template-areas: none;
@@ -431,30 +464,61 @@
     .why-ka__feature {
       grid-area: auto;
       grid-column: 2;
-      grid-row: 2 / span 7;
+      grid-row: 3 / span 3;
+      align-self: center;
     }
 
+    /* The letter alone here - no arrows, no note. */
     .why-ka__mark-wrap {
-      padding: 1rem 1.6rem 0.25rem 1.9rem;
+      --ka-w: 7rem;
+      margin: 0.75rem 0.5rem;
+    }
+
+    @media (max-width: 374px) {
+      .why-ka__mark-wrap {
+        --ka-w: 6.25rem;
+        margin-inline: 0.9rem;
+      }
+
+      .why-ka__letter {
+        zoom: 3.4;
+      }
+    }
+
+    .why-ka__pen,
+    .why-ka__note {
+      display: none;
     }
 
     .why-ka__letter {
-      zoom: 3.6;
+      zoom: 3.85;
     }
 
-    .why-ka__pen--top {
-      width: 1.75rem;
-      top: -0.25rem;
+    .why-ka__closing--grid {
+      grid-area: auto;
+      grid-column: 1 / -1;
+      grid-row: 8;
+    }
+  }
+
+  @media screen and (min-width: 750px) and (max-width: 1199px) {
+    .why-ka__layout {
+      max-width: 40rem;
+      margin-inline: auto;
+      row-gap: 1rem;
     }
 
-    .why-ka__pen--curl {
-      width: 2rem;
-      bottom: -2.75rem;
+    .why-ka__lang {
+      font-size: 1.85rem;
     }
 
-    .why-ka__note {
-      margin: 0.25rem 0 0 1.25rem;
-      font-size: 0.85rem;
+    .why-ka__mark-wrap {
+      --ka-w: 10rem;
+      margin: 1.25rem 1.5rem;
+    }
+
+    .why-ka__letter {
+      zoom: 5.5;
     }
   }
 

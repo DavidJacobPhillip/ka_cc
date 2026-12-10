@@ -235,12 +235,16 @@
         // ever comes to an arrow.
         const gap = Math.max(14, lineH * 0.3);
 
+        // How far the tips reach in on hover and on press, in px. Less on a
+        // phone, where the tips sit closer to the text.
+        const REACH = phone.matches ? [4, 7] : [7, 13];
+
         /* [x, y, turn in degrees] for each arrow's tip. */
         const targets = phone.matches
           ? {
-              start: [left + width * 0.16, top - gap * 0.45, 30],
-              top: [right - width * 0.05, top - gap * 0.35, -50],
-              end: [right - width * 0.12, bottom + gap * 0.75, 37],
+              start: [left + width * 0.16, top - gap * 0.75, 30],
+              top: [right - width * 0.05, top - gap * 0.6, -50],
+              end: [right - width * 0.12, bottom + gap * 0.95, 37],
             }
           : {
               // As in Santosh's mockup: the loop swings in at the start of
@@ -264,6 +268,19 @@
           const x = target[0] - tx * w;
           const y = target[1] - ty * h;
           arrow.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) rotate(${target[2]}deg)`;
+          // How much to stretch for the tip to reach in by REACH px: the
+          // tail-to-tip length on screen, from the same two points the CSS
+          // stretches between.
+          const vb = arrow.viewBox.baseVal;
+          const cs = getComputedStyle(arrow);
+          const len = Math.hypot(
+            tx * vb.width + vb.x - parseFloat(cs.getPropertyValue('--tx')),
+            ty * vb.height + vb.y - parseFloat(cs.getPropertyValue('--ty'))
+          ) * (w / vb.width);
+          if (len > 0) {
+            arrow.style.setProperty('--rq-s1', (1 + REACH[0] / len).toFixed(4));
+            arrow.style.setProperty('--rq-s2', (1 + REACH[1] / len).toFixed(4));
+          }
         });
         root.classList.add('is-aimed');
       };
@@ -491,11 +508,15 @@
     pointer-events: none;
   }
 
-  /* The grow: on hover each arrow stretches towards the review from its
-     tail, further while pressed. It scales an inner group about the tail
-     (--rq-tail, a point on the drawing itself), so the tail stays put and
-     only the tip reaches in - the placement the script writes on the svg
-     is left alone.
+  /* The grow: on hover each arrow gets longer towards the review, longer
+     still while pressed - longer, not bigger. The inner group is stretched
+     along the line from the arrow's tail to its tip and nowhere else: turn
+     that line flat, scale along it, turn back. Across the line nothing
+     changes, so the stroke keeps its weight. The tail (--tx, --ty, in the
+     artwork's own units) stays put and the tip reaches in by a fixed few
+     pixels, worked out by the script for each arrow's drawn length
+     (--rq-s1 hover, --rq-s2 pressed). The placement on the svg itself is
+     left alone.
 
      The wipe-in: each arrow is uncovered from its tail towards its tip by
      clip-path, set per arrow in --rq-from. */
@@ -512,18 +533,23 @@
   }
 
   .review-quote__grow {
-    transform-box: fill-box;
-    transform-origin: var(--rq-tail, 50% 50%);
-    transform: scale(var(--rq-grow, 1));
+    transform-box: view-box;
+    transform-origin: 0 0;
+    transform:
+      translate(var(--tx), var(--ty))
+      rotate(var(--ang))
+      scaleX(var(--rq-s, 1))
+      rotate(calc(var(--ang) * -1))
+      translate(calc(var(--tx) * -1), calc(var(--ty) * -1));
     transition: transform 0.45s var(--rq-ease);
   }
 
   .review-quote.is-hover .review-quote__grow {
-    --rq-grow: 1.1;
+    --rq-s: var(--rq-s1, 1);
   }
 
   .review-quote.is-press .review-quote__grow {
-    --rq-grow: 1.2;
+    --rq-s: var(--rq-s2, 1);
     transition-duration: 0.2s;
   }
 
@@ -541,21 +567,27 @@
     inline-size: 10rem;
     --rq-delay: 0ms;
     --rq-from: inset(-40% 140% -40% -40%);
-    --rq-tail: 0% 75%;
+    --tx: 8.7px;
+    --ty: 51.4px;
+    --ang: -5.9deg;
   }
 
   .review-quote__arrow--drop {
     inline-size: 4.75rem;
     --rq-delay: 180ms;
     --rq-from: inset(-40% -40% 140% -40%);
-    --rq-tail: 92% 0%;
+    --tx: 51.8px;
+    --ty: 1.7px;
+    --ang: 120.4deg;
   }
 
   .review-quote__arrow--dart {
     inline-size: 8.25rem;
     --rq-delay: 360ms;
     --rq-from: inset(140% -40% -40% 140%);
-    --rq-tail: 100% 100%;
+    --tx: 77.1px;
+    --ty: 58.6px;
+    --ang: 213.1deg;
   }
 
   /* Shorter on a phone, and they come at the quote from above and below
