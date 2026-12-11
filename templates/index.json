@@ -285,9 +285,9 @@
           "name": "Ginger",
           "settings": {
             "name": "Ginger",
-            "benefit_1": "aids digestion",
-            "benefit_2": "reduces inflammation",
-            "benefit_3": "used in Ayurveda for over 2,000 years",
+            "benefit_1": "speeds digestion",
+            "benefit_2": "eases nausea",
+            "benefit_3": "reduces inflammation",
             "icon_fallback": "carrot"
           }
         },
@@ -299,8 +299,7 @@
             "benefit_1": "energizing",
             "benefit_2": "full of antioxidants",
             "benefit_3": "supports focus",
-            "icon_fallback": "dairy",
-            "note": "<p>Two leaves, not one: Assam in India and Kericho in Kenya.</p>"
+            "icon_fallback": "dairy"
           }
         },
         "spice_coffee": {
