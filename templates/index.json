@@ -296,9 +296,9 @@
           "name": "Black tea",
           "settings": {
             "name": "Black tea",
-            "benefit_1": "full of antioxidants",
-            "benefit_2": "supports focus",
-            "benefit_3": "hand-picked & sun-dried",
+            "benefit_1": "energizing",
+            "benefit_2": "full of antioxidants",
+            "benefit_3": "supports focus",
             "icon_fallback": "dairy",
             "note": "<p>Two leaves, not one: Assam in India and Kericho in Kenya.</p>"
           }
