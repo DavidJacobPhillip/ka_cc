@@ -241,9 +241,9 @@
           "name": "Cloves",
           "settings": {
             "name": "Cloves",
-            "benefit_1": "natural antiseptic",
-            "benefit_2": "eases nausea",
-            "benefit_3": "a little goes a long way",
+            "benefit_1": "anti-inflammatory",
+            "benefit_2": "antimicrobial",
+            "benefit_3": "high in antioxidants",
             "icon_fallback": "star"
           }
         },

@@ -76,6 +76,8 @@
                   assign field = 'cardamom'
                 when 'cinnamon'
                   assign field = 'cinnamon'
+                when 'cloves', 'clove'
+                  assign field = 'cloves'
               endcase
             endif
             if field != ''
@@ -429,20 +431,37 @@
     const FADE_SHOWN = [2500, 9000];
     const FADE_SHOWN_PODS = 17;
     const FADE_FAINT = [900, 3200];
-    // How long the pen takes over one pod; a touching pair takes longer.
+    // How long the pen takes over one pod of about 15 strokes.
     const DRAW_MS = [1700, 2600];
-    // Pods being drawn at any one time. Dashes repaint every frame.
-    const DRAW_LIMIT = 6;
+    // Strokes being worked on at any one time, over the whole field, so six
+    // cardamom pods or a couple of dozen cloves. Dashes repaint every frame.
+    const DRAW_LIMIT = 95;
     // What the field opens with: this share already faint, this many pens.
     const DEAL_FAINT = 0.4;
     const KICK_PENS = 4;
+    let clips = 0;
     const fields = new Map();
 
-    const penIn = (pod, done) => {
-      const pen = pod.querySelector('.kcc-pen');
-      const lines = Array.from(pen.children).map((el) => ({ el, len: +el.dataset.l || 1 }));
+    const penIn = (pod, pen, done) => {
+      const inks = pod.querySelectorAll('.kcc-ink path');
+      const lines = Array.from(pen.querySelectorAll('[pathLength]')).map((el) => ({ el, len: +el.dataset.l || 1 }));
+      // Newer files: each stroke runs wide and is clipped to the line of ink
+      // it draws (data-i), so what shows is exactly the artwork.
+      if (!pen.dataset.clipped) {
+        pen.dataset.clipped = '1';
+        lines.forEach(({ el }) => {
+          if (!el.dataset.i) return;
+          const clip = document.createElementNS(SVG_NS, 'clipPath');
+          const shape = inks[el.dataset.i].cloneNode();
+          shape.removeAttribute('transform');
+          clip.id = 'kcc-clip-' + clips++;
+          clip.appendChild(shape);
+          pen.before(clip);
+          el.setAttribute('clip-path', 'url(#' + clip.id + ')');
+        });
+      }
       const total = lines.reduce((sum, l) => sum + l.len, 0);
-      const ms = rand(...DRAW_MS) * (lines.length > 20 ? 1.4 : 1);
+      const ms = rand(...DRAW_MS) * Math.min(1.4, Math.max(0.45, lines.length / 15));
       // Laid end to end by length, with the short ones given a floor so a
       // dab still reads as a stroke; they overlap the next one a little.
       let at = 0;
@@ -450,12 +469,26 @@
         const share = (len / total) * ms;
         const a = el.animate(
           [
-            { strokeDashoffset: 1, opacity: 1 },
-            { strokeDashoffset: 0, opacity: 1 },
+            { strokeDashoffset: 1, visibility: 'visible' },
+            { strokeDashoffset: 0, visibility: 'visible' },
           ],
           { delay: at, duration: Math.max(share * 1.35, 140), easing: 'ease-in-out', fill: 'forwards' }
         );
         at += share;
+        // A landed stroke turns into its plain filled ink: a clip on every
+        // line of every pod is what a big field can't afford to repaint.
+        if (el.dataset.i) {
+          a.finished.then(
+            () => {
+              if (!el.dataset.stroke) el.dataset.stroke = el.getAttribute('d');
+              el.setAttribute('d', inks[el.dataset.i].getAttribute('d'));
+              el.setAttribute('fill', '#cd643f');
+              el.setAttribute('stroke', 'none');
+              el.style.clipPath = 'none';
+            },
+            () => {}
+          );
+        }
         return a;
       });
       pen.removeAttribute('display');
@@ -466,6 +499,13 @@
           done();
           pen.setAttribute('display', 'none');
           anims.forEach((a) => a.cancel());
+          lines.forEach(({ el }) => {
+            if (!el.dataset.stroke) return;
+            el.setAttribute('d', el.dataset.stroke);
+            el.removeAttribute('fill');
+            el.removeAttribute('stroke');
+            el.style.clipPath = '';
+          });
         },
         () => {}
       );
@@ -474,7 +514,14 @@
     const startFades = (svg, panel) => {
       let drawing = 0;
       const pods = svg.querySelectorAll('.kcc-pod');
-      const rest = Math.max(1, pods.length / FADE_SHOWN_PODS);
+      // The pens draw on a sheet of their own over the field. Strokes repaint
+      // every frame, and in with the pods they'd take the whole field along.
+      const penLayer = svg.cloneNode(false);
+      penLayer.setAttribute('class', 'ingredient-spotlight__pens');
+      penLayer.removeAttribute('role');
+      penLayer.removeAttribute('aria-label');
+      penLayer.setAttribute('aria-hidden', 'true');
+      const rest = Math.min(4, Math.max(1, pods.length / FADE_SHOWN_PODS));
       const still = () =>
         !panel.classList.contains('is-active') ||
         root.classList.contains('is-paused') ||
@@ -483,6 +530,17 @@
       const states = Array.from(pods).map((pod) => {
         const st = { faint: false, busy: false, timer: 0 };
         const ink = pod.querySelector('.kcc-ink');
+        const pen = pod.querySelector('.kcc-pen');
+        const load = pen.children.length;
+        // Over to the pens' own layer, inside copies of its groups.
+        let home = pen;
+        for (let g = pen.parentNode; g !== svg; g = g.parentNode) {
+          const copy = g.cloneNode(false);
+          copy.removeAttribute('class');
+          copy.appendChild(home);
+          home = copy;
+        }
+        penLayer.appendChild(home);
         const show = (opacity, ms) => {
           ink.style.transitionDuration = Math.round(ms) + 'ms';
           ink.style.opacity = opacity;
@@ -495,10 +553,10 @@
             return;
           }
           if (st.faint) {
-            drawing++;
+            drawing += load;
             st.busy = true;
-            penIn(pod, () => {
-              drawing--;
+            penIn(pod, pen, () => {
+              drawing -= load;
               st.busy = false;
               st.faint = false;
               show('1', 0);
@@ -526,7 +584,7 @@
       // The pen goes to a few faint pods at once, a beat apart.
       const kick = () => {
         const ready = shuffle(states.filter((st) => st.faint && !st.busy));
-        ready.slice(0, KICK_PENS).forEach((st, n) => st.in(80 + n * 260));
+        ready.slice(0, Math.max(KICK_PENS, Math.round(pods.length / 9))).forEach((st, n) => st.in(80 + n * 260));
       };
 
       /*
@@ -546,6 +604,7 @@
         kick();
       };
 
+      svg.after(penLayer);
       deal();
       fields.set(panel, { deal });
 
@@ -620,6 +679,8 @@
         const old = frame && frame.querySelector('.ingredient-spotlight__drawing');
         if (!old) return;
         old.remove();
+        const pens = frame.querySelector('.ingredient-spotlight__pens');
+        if (pens) pens.remove();
         frame.classList.remove('is-drawing');
         if (panel.classList.contains('is-active')) setTimeout(() => drawPanel(panel), 300);
       });
@@ -1907,7 +1968,15 @@
      its turn: a round cap would otherwise leave a dot where it starts. */
   .ingredient-spotlight__panel--field .kcc-pen path {
     stroke-dasharray: 1 2;
-    opacity: 0;
+    /* Not opacity: animating that makes every stroke a layer of its own. */
+    visibility: hidden;
+  }
+
+  .ingredient-spotlight__pens {
+    position: absolute;
+    inset: 0;
+    will-change: transform;
+    pointer-events: none;
   }
 
   .ingredient-spotlight__panel.ingredient-spotlight__panel--field {
@@ -1979,6 +2048,14 @@
     --list-lh: 1.36;
   }
 
+  .ingredient-spotlight__panel--field-cloves {
+    --fh: 2320;
+    --words-x: 50.4cqi;
+    --name-y: 44.2cqi;
+    --list-y: 65.7cqi;
+    --list-lh: 1.36;
+  }
+
   /* 700, not the theme's 750: an iPad mini held upright is 744, and the phone
      drawing is far too tall at that width. The same number is in the markup
      and the script. */
@@ -2043,6 +2120,18 @@
       --b3-x: 78.2%;
       --b3-y: 19.6%;
       --b3-r: -3.2deg;
+    }
+
+    .ingredient-spotlight__panel--field-cloves {
+      --b1-x: 32.7%;
+      --b1-y: 37.4%;
+      --b1-r: 0.6deg;
+      --b2-x: 62.2%;
+      --b2-y: 18.0%;
+      --b2-r: 4.8deg;
+      --b3-x: 82.9%;
+      --b3-y: 71.3%;
+      --b3-r: 16.2deg;
     }
   }
 
