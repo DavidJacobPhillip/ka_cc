@@ -61,21 +61,30 @@
       {%- for block in section.blocks -%}
         {%- if block.type == 'spice' -%}
           {%- comment -%}
-            The scattered-field layout, from "KCC Cardamom - Desktop" and
-            "- Mobile". A test run on cardamom alone; another spice would
-            need its own pair of ingredient-field files and its own spots
-            for the words.
+            The scattered-field layout, from Santosh's "KCC <spice>" files.
+            Each spice that has one needs a pair of ingredient-field assets
+            and, in the stylesheet, its own spots for the words (see
+            --field-cinnamon).
           {%- endcomment -%}
           {%- liquid
+            assign field = ''
             assign field_art = ''
             assign spice_key = block.settings.name | handle
-            if spice_key == 'cardamom' and block.settings.image == blank
-              assign field_art = 'ingredient-field-cardamom.svg'
-              assign field_art_mobile = 'ingredient-field-cardamom-mobile.svg'
+            if block.settings.image == blank
+              case spice_key
+                when 'cardamom'
+                  assign field = 'cardamom'
+                when 'cinnamon'
+                  assign field = 'cinnamon'
+              endcase
+            endif
+            if field != ''
+              assign field_art = 'ingredient-field-' | append: field | append: '.svg'
+              assign field_art_mobile = 'ingredient-field-' | append: field | append: '-mobile.svg'
             endif
           -%}
           <div
-            class="ingredient-spotlight__panel{% if field_art != blank %} ingredient-spotlight__panel--field{% endif %}{% if block == first_block %} is-active{% endif %}"
+            class="ingredient-spotlight__panel{% if field_art != blank %} ingredient-spotlight__panel--field ingredient-spotlight__panel--field-{{ field }}{% endif %}{% if block == first_block %} is-active{% endif %}"
             data-spice-panel="{{ forloop.index0 }}"
             {% unless block == first_block %}inert{% endunless %}
             {{ block.shopify_attributes }}
@@ -130,7 +139,7 @@
                 {%- if large_icon != blank -%}
                   {%- if field_art != blank -%}
                     <picture>
-                      <source media="(min-width: 750px)" srcset="{{ field_art | asset_url }}">
+                      <source media="(min-width: 700px)" srcset="{{ field_art | asset_url }}">
                       <img
                         class="ingredient-spotlight__placeholder"
                         src="{{ field_art_mobile | asset_url }}"
@@ -605,7 +614,7 @@
 
     // Desktop and phone show different drawings on the field panel; crossing
     // between them (a tablet turned on its side) swaps the live copy too.
-    window.matchMedia('(min-width: 750px)').addEventListener('change', () => {
+    window.matchMedia('(min-width: 700px)').addEventListener('change', () => {
       root.querySelectorAll('.ingredient-spotlight__panel--field').forEach((panel) => {
         const frame = panel.querySelector('.ingredient-spotlight__image');
         const old = frame && frame.querySelector('.ingredient-spotlight__drawing');
@@ -1907,9 +1916,11 @@
     container-type: inline-size;
     justify-self: center;
     align-self: center;
-    /* A little past the column each side, up to the ka rail. */
-    width: min(100% + 1.25rem, 32rem);
-    aspect-ratio: 1768 / 2217;
+    /* A little past the column each side, up to the ka rail. Always the full
+       width: cinnamon's sticks are cut off at the drawing's edges, which only
+       looks right with the edge of the screen there. */
+    width: calc(100% + 1.25rem);
+    aspect-ratio: 1768 / var(--fh, 2217);
   }
 
   .ingredient-spotlight__panel--field .ingredient-spotlight__image,
@@ -1937,28 +1948,41 @@
     width: auto;
   }
 
+  /* Where the words go: the centre of each, off the field's top left corner,
+     in cqi (hundredths of its width). Cardamom's are the defaults. */
   .ingredient-spotlight__panel--field :is(.ingredient-spotlight__name, .ingredient-spotlight__benefits) {
     position: absolute;
-    inset-inline-start: 48.7%;
+    inset-inline-start: var(--words-x, 48.7cqi);
     white-space: nowrap;
     translate: -50% -50%;
   }
 
   .ingredient-spotlight__panel--field .ingredient-spotlight__name {
-    inset-block-start: 32.3%;
+    inset-block-start: var(--name-y, 40.5cqi);
     color: #442115;
     font-size: 8.6cqi;
     line-height: 1;
   }
 
   .ingredient-spotlight__panel--field .ingredient-spotlight__benefits {
-    inset-block-start: 49.8%;
+    inset-block-start: var(--list-y, 62.4cqi);
     gap: 0;
     font-size: 6.1cqi;
-    line-height: 1.47;
+    line-height: var(--list-lh, 1.47);
   }
 
-  @media screen and (min-width: 750px) {
+  .ingredient-spotlight__panel--field-cinnamon {
+    --fh: 2340;
+    --words-x: 50.5cqi;
+    --name-y: 34.6cqi;
+    --list-y: 56cqi;
+    --list-lh: 1.36;
+  }
+
+  /* 700, not the theme's 750: an iPad mini held upright is 744, and the phone
+     drawing is far too tall at that width. The same number is in the markup
+     and the script. */
+  @media screen and (min-width: 700px) {
     .ingredient-spotlight__panel.ingredient-spotlight__panel--field {
       /* 84.2% of the window, the share the mockup gives it, less where the
          ka rail takes a bigger bite of a tablet; set a touch right, for the
@@ -1969,8 +1993,10 @@
     }
 
     .ingredient-spotlight__panel--field .ingredient-spotlight__name {
-      inset-inline-start: 8.6%;
+      inset-inline-start: 0.2%;
       inset-block-start: 47.3%;
+      /* From a shared left edge, so names of any length line up. */
+      translate: 0 -50%;
       font-size: 3.96cqi;
     }
 
@@ -1990,21 +2016,33 @@
     }
 
     .ingredient-spotlight__panel--field .ingredient-spotlight__benefits li:nth-child(1) {
-      inset-inline-start: 36.8%;
-      inset-block-start: 12.1%;
-      rotate: -6.6deg;
+      inset-inline-start: var(--b1-x, 36.8%);
+      inset-block-start: var(--b1-y, 12.1%);
+      rotate: var(--b1-r, -6.6deg);
     }
 
     .ingredient-spotlight__panel--field .ingredient-spotlight__benefits li:nth-child(2) {
-      inset-inline-start: 74%;
-      inset-block-start: 21.1%;
-      rotate: 4.2deg;
+      inset-inline-start: var(--b2-x, 74%);
+      inset-block-start: var(--b2-y, 21.1%);
+      rotate: var(--b2-r, 4.2deg);
     }
 
     .ingredient-spotlight__panel--field .ingredient-spotlight__benefits li:nth-child(3) {
-      inset-inline-start: 54%;
-      inset-block-start: 73.2%;
-      rotate: 2.6deg;
+      inset-inline-start: var(--b3-x, 54%);
+      inset-block-start: var(--b3-y, 73.2%);
+      rotate: var(--b3-r, 2.6deg);
+    }
+
+    .ingredient-spotlight__panel--field-cinnamon {
+      --b1-x: 43.1%;
+      --b1-y: 74.3%;
+      --b1-r: 0.4deg;
+      --b2-x: 37.8%;
+      --b2-y: 17.9%;
+      --b2-r: 3.2deg;
+      --b3-x: 78.2%;
+      --b3-y: 19.6%;
+      --b3-r: -3.2deg;
     }
   }
 
