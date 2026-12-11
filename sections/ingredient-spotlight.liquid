@@ -78,6 +78,8 @@
                   assign field = 'cinnamon'
                 when 'cloves', 'clove'
                   assign field = 'cloves'
+                when 'black-pepper', 'pepper'
+                  assign field = 'pepper'
               endcase
             endif
             if field != ''
@@ -436,7 +438,8 @@
     // Strokes being worked on at any one time, over the whole field, so six
     // cardamom pods or a couple of dozen cloves. Dashes repaint every frame.
     const DRAW_LIMIT = 95;
-    // What the field opens with: this share already faint, this many pens.
+    // What the field opens with: this share already faint, the most there
+    // ever are, and this many pens.
     const DEAL_FAINT = 0.4;
     const KICK_PENS = 4;
     let clips = 0;
@@ -547,8 +550,13 @@
         };
         const turn = () => {
           if (!svg.isConnected) return;
-          // Out of sight, mid-brush, or enough pens going: look again shortly.
-          if (still() || (st.faint && drawing >= DRAW_LIMIT)) {
+          // Out of sight, mid-brush, or enough going on (pens, or pods already
+          // faint, which a big field's pens can't always keep up with): look
+          // again shortly.
+          const enough = st.faint
+            ? drawing >= DRAW_LIMIT
+            : states.filter((o) => o.faint).length >= pods.length * DEAL_FAINT;
+          if (still() || enough) {
             st.in(rand(300, 1500));
             return;
           }
@@ -1989,14 +1997,16 @@
        width: cinnamon's sticks are cut off at the drawing's edges, which only
        looks right with the edge of the screen there. */
     width: calc(100% + 1.25rem);
-    aspect-ratio: 1768 / var(--fh, 2217);
+    /* One height for every spice on the phone, so the words can sit in one
+       place whichever is open; only the drawing behind them moves. */
+    aspect-ratio: 1768 / 2515;
   }
 
   .ingredient-spotlight__panel--field .ingredient-spotlight__image,
   .ingredient-spotlight__panel--field:not(.is-active) .ingredient-spotlight__image {
     position: absolute;
-    inset: 0;
-    aspect-ratio: auto;
+    inset: var(--art-y, 3.7cqi) 0 auto;
+    aspect-ratio: 1768 / var(--fh, 2217);
   }
 
   .ingredient-spotlight__panel--field .ingredient-spotlight__image :is(img, svg) {
@@ -2018,42 +2028,43 @@
   }
 
   /* Where the words go: the centre of each, off the field's top left corner,
-     in cqi (hundredths of its width). Cardamom's are the defaults. */
+     in cqi (hundredths of its width). The same for every spice, so they hold
+     still as you move along the row. A drawing lines its own clearing up with
+     them through --art-y: 44.2 less the name's height in the mockup. */
   .ingredient-spotlight__panel--field :is(.ingredient-spotlight__name, .ingredient-spotlight__benefits) {
     position: absolute;
-    inset-inline-start: var(--words-x, 48.7cqi);
+    inset-inline-start: 50.4cqi;
     white-space: nowrap;
     translate: -50% -50%;
   }
 
   .ingredient-spotlight__panel--field .ingredient-spotlight__name {
-    inset-block-start: var(--name-y, 40.5cqi);
+    inset-block-start: 44.2cqi;
     color: #442115;
     font-size: 8.6cqi;
     line-height: 1;
   }
 
   .ingredient-spotlight__panel--field .ingredient-spotlight__benefits {
-    inset-block-start: var(--list-y, 62.4cqi);
+    inset-block-start: 65.7cqi;
     gap: 0;
     font-size: 6.1cqi;
-    line-height: var(--list-lh, 1.47);
+    line-height: 1.36;
   }
 
   .ingredient-spotlight__panel--field-cinnamon {
     --fh: 2340;
-    --words-x: 50.5cqi;
-    --name-y: 34.6cqi;
-    --list-y: 56cqi;
-    --list-lh: 1.36;
+    --art-y: 9.6cqi;
   }
 
   .ingredient-spotlight__panel--field-cloves {
     --fh: 2320;
-    --words-x: 50.4cqi;
-    --name-y: 44.2cqi;
-    --list-y: 65.7cqi;
-    --list-lh: 1.36;
+    --art-y: 0cqi;
+  }
+
+  .ingredient-spotlight__panel--field-pepper {
+    --fh: 2200;
+    --art-y: 9.6cqi;
   }
 
   /* 700, not the theme's 750: an iPad mini held upright is 744, and the phone
@@ -2067,6 +2078,12 @@
       width: min(84.2vw, 100vw - 7rem, 92rem);
       aspect-ratio: 2829 / 1239;
       translate: 0.6vw 0;
+    }
+
+    .ingredient-spotlight__panel--field .ingredient-spotlight__image,
+    .ingredient-spotlight__panel--field:not(.is-active) .ingredient-spotlight__image {
+      inset: 0;
+      aspect-ratio: auto;
     }
 
     .ingredient-spotlight__panel--field .ingredient-spotlight__name {
@@ -2132,6 +2149,18 @@
       --b3-x: 82.9%;
       --b3-y: 71.3%;
       --b3-r: 16.2deg;
+    }
+
+    .ingredient-spotlight__panel--field-pepper {
+      --b1-x: 31.5%;
+      --b1-y: 73.8%;
+      --b1-r: 8.5deg;
+      --b2-x: 52.0%;
+      --b2-y: 43.8%;
+      --b2-r: -1.2deg;
+      --b3-x: 80.2%;
+      --b3-y: 31.2%;
+      --b3-r: 1.6deg;
     }
   }
 

@@ -243,7 +243,7 @@
             "name": "Cloves",
             "benefit_1": "anti-inflammatory",
             "benefit_2": "antimicrobial",
-            "benefit_3": "high in antioxidants",
+            "benefit_3": "rich in antioxidants",
             "icon_fallback": "star"
           }
         },
@@ -252,8 +252,8 @@
           "name": "Black pepper",
           "settings": {
             "name": "Black pepper",
-            "benefit_1": "boosts nutrient absorption",
-            "benefit_2": "aids digestion",
+            "benefit_1": "aids digestion",
+            "benefit_2": "nutrient absorption",
             "benefit_3": "adds gentle heat",
             "icon_fallback": "pepper"
           }
