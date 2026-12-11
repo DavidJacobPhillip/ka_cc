@@ -60,8 +60,22 @@
     <div class="ingredient-spotlight__panels">
       {%- for block in section.blocks -%}
         {%- if block.type == 'spice' -%}
+          {%- comment -%}
+            The scattered-field layout, from "KCC Cardamom - Desktop" and
+            "- Mobile". A test run on cardamom alone; another spice would
+            need its own pair of ingredient-field files and its own spots
+            for the words.
+          {%- endcomment -%}
+          {%- liquid
+            assign field_art = ''
+            assign spice_key = block.settings.name | handle
+            if spice_key == 'cardamom' and block.settings.image == blank
+              assign field_art = 'ingredient-field-cardamom.svg'
+              assign field_art_mobile = 'ingredient-field-cardamom-mobile.svg'
+            endif
+          -%}
           <div
-            class="ingredient-spotlight__panel{% if block == first_block %} is-active{% endif %}"
+            class="ingredient-spotlight__panel{% if field_art != blank %} ingredient-spotlight__panel--field{% endif %}{% if block == first_block %} is-active{% endif %}"
             data-spice-panel="{{ forloop.index0 }}"
             {% unless block == first_block %}inert{% endunless %}
             {{ block.shopify_attributes }}
@@ -114,7 +128,19 @@
                   -%}
                 {%- endcapture -%}
                 {%- if large_icon != blank -%}
-                  {{- large_icon -}}
+                  {%- if field_art != blank -%}
+                    <picture>
+                      <source media="(min-width: 750px)" srcset="{{ field_art | asset_url }}">
+                      <img
+                        class="ingredient-spotlight__placeholder"
+                        src="{{ field_art_mobile | asset_url }}"
+                        alt="{{ block.settings.name | escape }}"
+                        loading="lazy"
+                      >
+                    </picture>
+                  {%- else -%}
+                    {{- large_icon -}}
+                  {%- endif -%}
                 {%- else -%}
                   {%- render 'icon-or-image',
                     icon: block.settings.icon_fallback,
@@ -371,6 +397,47 @@
       armSketch(svg, structural, true, lineGroups);
     };
 
+    /*
+      The field panel (cardamom, for now) doesn't draw: whole pods fade back
+      toward the background and come forward again, each on its own clock.
+
+      Nothing loops. Every pod picks a new random wait, depth and pace each
+      time, so the field never repeats and no two fall into step. It only
+      ever sinks to a faint tint of itself, never to nothing. The pods are
+      groups (kcc-pod) in the field's own file.
+    */
+    const FADE_LOW = [0.1, 0.22];
+    const FADE_MS = [1400, 2600];
+    const FADE_SHOWN = [1800, 7000];
+    const FADE_FAINT = [900, 3200];
+
+    const startFades = (svg, panel) => {
+      const still = () =>
+        !panel.classList.contains('is-active') ||
+        root.classList.contains('is-paused') ||
+        root.classList.contains('is-brushing');
+
+      svg.querySelectorAll('.kcc-pod').forEach((pod) => {
+        let faint = false;
+        const turn = () => {
+          if (!svg.isConnected) return;
+          // Out of sight, or mid-brush: hold, and look again shortly.
+          if (still()) {
+            setTimeout(turn, rand(300, 1500));
+            return;
+          }
+          faint = !faint;
+          const ms = rand(...FADE_MS);
+          pod.style.transitionDuration = Math.round(ms) + 'ms';
+          pod.style.opacity = faint ? rand(...FADE_LOW).toFixed(2) : '1';
+          setTimeout(turn, ms + rand(...(faint ? FADE_FAINT : FADE_SHOWN)));
+        };
+        // All full to begin with, so swapping in the live copy can't be seen.
+        // Spread over a whole cycle, or they'd all sink together in waves.
+        setTimeout(turn, rand(200, 10500));
+      });
+    };
+
     const drawPanel = async (panel) => {
       if (reduceMotion.matches) return;
       const frame = panel.querySelector('.ingredient-spotlight__image');
@@ -383,7 +450,11 @@
          display:none, so a kept drawing idles for free. */
       if (frame.querySelector('.ingredient-spotlight__drawing')) return;
 
-      const src = img.getAttribute('src');
+      // On the field panel a <picture> picks the file by width. Read from the
+      // markup, not currentSrc, which is empty until a lazy image loads.
+      const alt = frame.querySelector('source');
+      const src =
+        alt && window.matchMedia(alt.media).matches ? alt.getAttribute('srcset') : img.getAttribute('src');
       let markup = svgCache.get(src);
       if (!markup) {
         try {
@@ -411,9 +482,26 @@
       frame.classList.add('is-drawing');
 
       // getBBox needs the node in the document, hence after appendChild.
+      if (panel.classList.contains('ingredient-spotlight__panel--field')) {
+        startFades(svg, panel);
+        return;
+      }
       const paths = Array.from(svg.querySelectorAll('path'));
       if (paths.length) startSketch(svg, paths);
     };
+
+    // Desktop and phone show different drawings on the field panel; crossing
+    // between them (a tablet turned on its side) swaps the live copy too.
+    window.matchMedia('(min-width: 750px)').addEventListener('change', () => {
+      root.querySelectorAll('.ingredient-spotlight__panel--field').forEach((panel) => {
+        const frame = panel.querySelector('.ingredient-spotlight__image');
+        const old = frame && frame.querySelector('.ingredient-spotlight__drawing');
+        if (!old) return;
+        old.remove();
+        frame.classList.remove('is-drawing');
+        if (panel.classList.contains('is-active')) setTimeout(() => drawPanel(panel), 300);
+      });
+    });
 
     /*
       Two halves to opening a spice, and a brush only does the first.
@@ -1668,6 +1756,124 @@
     .ingredient-spotlight__drawing [data-kcc-sketch] {
       clip-path: none;
       animation: none;
+    }
+  }
+
+  /* ---- The scattered field (cardamom) -----------------------------------
+
+     Santosh's "KCC Cardamom - Desktop" and "- Mobile": pods across the whole
+     section with the words set among them. The panel is the drawing's own
+     box, and everything in it is placed and sized in proportion to it (cqi),
+     so it scales as one picture. Desktop scatters the benefits between the
+     pods; the phone rings the pods round the stacked words. */
+  .ingredient-spotlight__panel--field .kcc-pod {
+    transition: opacity 2s ease-in-out;
+  }
+
+  .ingredient-spotlight__panel.ingredient-spotlight__panel--field {
+    display: block;
+    position: relative;
+    container-type: inline-size;
+    justify-self: center;
+    align-self: center;
+    /* A little past the column each side, up to the ka rail. */
+    width: min(100% + 1.25rem, 32rem);
+    aspect-ratio: 1768 / 2217;
+  }
+
+  .ingredient-spotlight__panel--field .ingredient-spotlight__image,
+  .ingredient-spotlight__panel--field:not(.is-active) .ingredient-spotlight__image {
+    position: absolute;
+    inset: 0;
+    aspect-ratio: auto;
+  }
+
+  .ingredient-spotlight__panel--field .ingredient-spotlight__image :is(img, svg) {
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+  }
+
+  .ingredient-spotlight__panel--field .ingredient-spotlight__text {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    display: block;
+    /* The column layout's justify-self: end would shrink this to nothing at
+       the right edge, now that it is the whole field. */
+    justify-self: stretch;
+    width: auto;
+  }
+
+  .ingredient-spotlight__panel--field :is(.ingredient-spotlight__name, .ingredient-spotlight__benefits) {
+    position: absolute;
+    inset-inline-start: 48.7%;
+    white-space: nowrap;
+    translate: -50% -50%;
+  }
+
+  .ingredient-spotlight__panel--field .ingredient-spotlight__name {
+    inset-block-start: 32.3%;
+    color: #442115;
+    font-size: 8.6cqi;
+    line-height: 1;
+  }
+
+  .ingredient-spotlight__panel--field .ingredient-spotlight__benefits {
+    inset-block-start: 49.8%;
+    gap: 0;
+    font-size: 6.1cqi;
+    line-height: 1.47;
+  }
+
+  @media screen and (min-width: 750px) {
+    .ingredient-spotlight__panel.ingredient-spotlight__panel--field {
+      /* 88.2% of the window, the share the mockup gives it, less where the
+         ka rail takes a bigger bite of a tablet; set a touch right, for the
+         rail again. Capped so it doesn't outgrow a laptop screen. */
+      width: min(88.2vw, 100vw - 7rem, 98rem);
+      aspect-ratio: 2964 / 1163;
+      translate: min(2.6vw, (100vw - 750px) * 0.07, 2.9rem) 0;
+    }
+
+    .ingredient-spotlight__panel--field .ingredient-spotlight__name {
+      inset-inline-start: 8.25%;
+      inset-block-start: 46.5%;
+      font-size: 3.78cqi;
+    }
+
+    .ingredient-spotlight__panel--field .ingredient-spotlight__benefits {
+      inset: 0;
+      translate: none;
+      display: block;
+      color: var(--kcc-ingredient-selected);
+      font-weight: 700;
+      font-size: max(1.82cqi, 0.875rem);
+      line-height: 1;
+    }
+
+    .ingredient-spotlight__panel--field .ingredient-spotlight__benefits li {
+      position: absolute;
+      translate: -50% -50%;
+    }
+
+    .ingredient-spotlight__panel--field .ingredient-spotlight__benefits li:nth-child(1) {
+      inset-inline-start: 35.1%;
+      inset-block-start: 9%;
+      rotate: -6.6deg;
+    }
+
+    .ingredient-spotlight__panel--field .ingredient-spotlight__benefits li:nth-child(2) {
+      inset-inline-start: 70.6%;
+      inset-block-start: 18.6%;
+      rotate: 4.2deg;
+    }
+
+    .ingredient-spotlight__panel--field .ingredient-spotlight__benefits li:nth-child(3) {
+      inset-inline-start: 51.5%;
+      inset-block-start: 74.1%;
+      rotate: 2.6deg;
     }
   }
 
