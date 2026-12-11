@@ -75,7 +75,7 @@
   {%- endcomment -%}
   {%- if section.settings.show_languages -%}
     {%- liquid
-      assign table = '1|english|14|0.62|2|1|0.5;8|tamil|-16|0.1|1|1|0.7;9|telugu|6|0.8|3|1|0.3;3|hindi|-2|0.04|1|2|0.85;5|malayalam|-5|0.62|3|2|0.2;4|kannada|5|0.04|1|3|0.55;0|bengali|-8|0.85|3|3|0.05;2|gujarati|3|0.12|1|4|0.3;7|punjabi|-5|0.72|3|4|0.45;6|odia|12|0.04|1|5|0.4;10|urdu|-10|0.8|1|6|0.95;11|meitei|4|0.12|3|5|0.4;12|santali|-6|0.62|3|6|0.05'
+      assign table = '1|english|14|0.62|2|1|0.5;8|tamil|-16|0.1|1|1|0.7;9|telugu|6|0.8|3|1|0.3;3|hindi|-2|0.04|1|2|0.85;5|malayalam|-5|0.62|3|6|0.05;4|kannada|5|0.04|1|3|0.55;0|bengali|-8|0.85|3|3|0.05;2|gujarati|3|0.12|1|4|0;7|punjabi|-5|0.72|3|4|0.45;6|odia|12|0.04|1|5|0.4;10|urdu|-10|0.8|1|6|0.95;11|meitei|4|0.12|3|5|0.4;12|santali|-6|0.62|3|2|0.2'
       assign rows = table | split: ';'
       assign start = section.settings.first_language | default: 'english'
     -%}
@@ -83,7 +83,7 @@
       <div class="why-ka__langs" role="group" aria-label="{{ section.settings.languages_label | default: 'Pick a language' | escape }}">
         {%- for row in rows -%}
           {%- assign f = row | split: '|' -%}
-          <div class="why-ka__slot" style="--tilt: {{ f[2] }}deg; --at: {{ f[3] }}; --mcol: {{ f[4] }}; --mrow: {{ f[5] | plus: 1 }}; --mat: {{ f[6] }};">
+          <div class="why-ka__slot why-ka__slot--c{{ f[4] }}" style="--tilt: {{ f[2] }}deg; --at: {{ f[3] }}; --mcol: {{ f[4] }}; --mrow: {{ f[5] | plus: 1 }}; --mat: {{ f[6] }};">
             <button
               type="button"
               class="why-ka__lang{% if f[1] == start %} is-active{% endif %}"
@@ -238,7 +238,7 @@
           const box = wrapEl.getBoundingClientRect();
           const kw = mark.getBoundingClientRect().width;
           if (!box.width || !kw) return;
-          const gapTop = Math.max(kw * 0.07, 10), gapCurl = Math.max(kw * 0.06, 9);
+          const gapTop = Math.max(kw * 0.13, 14), gapCurl = Math.max(kw * 0.12, 14);
           tips = {};
           letters.forEach((l) => {
             l.classList.add('is-measure');
@@ -610,6 +610,16 @@
       grid-row: var(--mrow);
     }
 
+    /* A name wider than its cell runs in toward the letter, never off the
+       edge of the screen, and grows from its outer end when picked. */
+    .why-ka__slot--c3 {
+      justify-content: flex-end;
+    }
+
+    .why-ka__slot--c3 .why-ka__lang {
+      transform-origin: 100% 50%;
+    }
+
     .why-ka__slot::before {
       flex-grow: var(--mat, var(--at, 0));
     }
@@ -640,7 +650,7 @@
     .why-ka__mark-wrap {
       --ka-w: 7rem;
       --note-fs: 0.85rem;
-      margin: 0.5rem 0.4rem calc(var(--ka-w) * 0.13 + var(--note-fs) * 2.6 + 0.25rem) calc(var(--ka-w) * 0.3);
+      margin: 0.5rem 0.4rem calc(var(--ka-w) * 0.13 + var(--note-fs) * 2.6 + 0.25rem) calc(var(--ka-w) * 0.36);
     }
 
     /* Two lines, about the letter's width: on one line it ran out past
@@ -695,7 +705,7 @@
     .why-ka__mark-wrap {
       --ka-w: 10rem;
       --note-fs: 1.05rem;
-      margin: 0.75rem 1rem calc(var(--ka-w) * 0.13 + var(--note-fs) * 2.6 + 0.25rem) calc(var(--ka-w) * 0.3);
+      margin: 0.75rem 1rem calc(var(--ka-w) * 0.13 + var(--note-fs) * 2.6 + 0.25rem) calc(var(--ka-w) * 0.36);
     }
 
     .why-ka__letter {
