@@ -80,6 +80,9 @@
                 when 'cloves', 'clove'
                   assign field = 'cloves'
                   assign field_small = true
+                when 'carom-seeds', 'carom'
+                  assign field = 'carom'
+                  assign field_small = true
                 when 'black-pepper', 'pepper'
                   assign field = 'pepper'
                   assign field_small = true
@@ -1991,7 +1994,7 @@
 
   /* pathLength is 1 on every stroke, so 1 is the whole line. Unseen until
      its turn: a round cap would otherwise leave a dot where it starts. */
-  .ingredient-spotlight__panel--field .kcc-pen path {
+  .ingredient-spotlight__panel--field .kcc-pen > :is(path, use) {
     stroke-dasharray: 1 2;
     /* Not opacity: animating that makes every stroke a layer of its own. */
     visibility: hidden;
@@ -2077,6 +2080,11 @@
   .ingredient-spotlight__panel--field-cloves {
     --fh: 2320;
     --art-y: 0cqi;
+  }
+
+  .ingredient-spotlight__panel--field-carom {
+    --fh: 2250;
+    --art-y: 9.1cqi;
   }
 
   .ingredient-spotlight__panel--field-pepper {
@@ -2166,6 +2174,18 @@
       --b3-x: 82.9%;
       --b3-y: 71.3%;
       --b3-r: 16.2deg;
+    }
+
+    .ingredient-spotlight__panel--field-carom {
+      --b1-x: 58.1%;
+      --b1-y: 34.0%;
+      --b1-r: 2.6deg;
+      --b2-x: 84.0%;
+      --b2-y: 76.9%;
+      --b2-r: 4.2deg;
+      --b3-x: 34.5%;
+      --b3-y: 29.3%;
+      --b3-r: 7.7deg;
     }
 
     .ingredient-spotlight__panel--field-pepper {

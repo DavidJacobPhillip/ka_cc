@@ -263,9 +263,9 @@
           "name": "Carom seeds",
           "settings": {
             "name": "Carom seeds",
-            "benefit_1": "soothes the stomach",
-            "benefit_2": "thymol, the same as thyme",
-            "benefit_3": "the sharp note in the blend",
+            "benefit_1": "eases gas + bloating",
+            "benefit_2": "indigestion relief",
+            "benefit_3": "contains fiber",
             "icon_fallback": "plant"
           }
         },
