@@ -83,6 +83,8 @@
                 when 'carom-seeds', 'carom'
                   assign field = 'carom'
                   assign field_small = true
+                when 'star-anise'
+                  assign field = 'star-anise'
                 when 'black-pepper', 'pepper'
                   assign field = 'pepper'
                   assign field_small = true
@@ -542,7 +544,8 @@
         const st = { faint: false, busy: false, opening: false, timer: 0 };
         const ink = pod.querySelector('.kcc-ink');
         const pen = pod.querySelector('.kcc-pen');
-        const load = pen.children.length;
+        // A big pod only has a few of its strokes moving at once.
+        const load = Math.min(pen.children.length, 24);
         // Over to the pens' own layer, inside copies of its groups.
         let home = pen;
         for (let g = pen.parentNode; g !== svg; g = g.parentNode) {
@@ -2087,6 +2090,11 @@
     --art-y: 9.1cqi;
   }
 
+  .ingredient-spotlight__panel--field-star-anise {
+    --fh: 2260;
+    --art-y: 0cqi;
+  }
+
   .ingredient-spotlight__panel--field-pepper {
     --fh: 2200;
     --art-y: 9.6cqi;
@@ -2186,6 +2194,25 @@
       --b3-x: 34.5%;
       --b3-y: 29.3%;
       --b3-r: 7.7deg;
+    }
+
+    .ingredient-spotlight__panel--field-star-anise {
+      --b1-x: 30.4%;
+      --b1-y: 77.8%;
+      --b1-r: -10.9deg;
+      --b2-x: 61.1%;
+      --b2-y: 23.1%;
+      --b2-r: -3.9deg;
+      --b3-x: 84.2%;
+      --b3-y: 80.4%;
+      --b3-r: 1.3deg;
+    }
+
+    /* The benefits stop shrinking with the drawing on a tablet. */
+    @media (max-width: 899px) {
+      .ingredient-spotlight__panel--field-star-anise {
+        --b2-x: 63.5%;
+      }
     }
 
     .ingredient-spotlight__panel--field-pepper {
