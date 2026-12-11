@@ -398,43 +398,105 @@
     };
 
     /*
-      The field panel (cardamom, for now) doesn't draw: whole pods fade back
-      toward the background and come forward again, each on its own clock.
+      The field panel (cardamom, for now): whole pods fade back toward the
+      background, then get drawn in again by the pen, each on its own clock.
 
       Nothing loops. Every pod picks a new random wait, depth and pace each
-      time, so the field never repeats and no two fall into step. It only
-      ever sinks to a faint tint of itself, never to nothing. The pods are
-      groups (kcc-pod) in the field's own file.
+      time, so the field never repeats and no two fall into step. A pod only
+      ever sinks to a faint tint of itself, never to nothing, and the tint
+      stays put as the ghost the pen draws over.
+
+      Each pod in the file (kcc-pod) holds the drawing itself (kcc-ink) and,
+      hidden, the pen strokes that make it (kcc-pen): one centreline per
+      line of the artwork, recovered from its filled outline, at that line's
+      own thickness. The strokes run on a dash, outline first and then the
+      veins in the order they were drawn; when the last one lands, the real
+      ink takes their place.
     */
     const FADE_LOW = [0.1, 0.22];
     const FADE_MS = [1400, 2600];
-    const FADE_SHOWN = [1800, 7000];
+    // For a field of 17 pods, the phone's. Bigger fields rest longer in step,
+    // or the pens can't keep up and most of it ends up faint.
+    const FADE_SHOWN = [2500, 9000];
+    const FADE_SHOWN_PODS = 17;
     const FADE_FAINT = [900, 3200];
+    // How long the pen takes over one pod; a touching pair takes longer.
+    const DRAW_MS = [1700, 2600];
+    // Pods being drawn at any one time. Dashes repaint every frame.
+    const DRAW_LIMIT = 6;
+
+    const penIn = (pod, done) => {
+      const pen = pod.querySelector('.kcc-pen');
+      const lines = Array.from(pen.children).map((el) => ({ el, len: +el.dataset.l || 1 }));
+      const total = lines.reduce((sum, l) => sum + l.len, 0);
+      const ms = rand(...DRAW_MS) * (lines.length > 20 ? 1.4 : 1);
+      // Laid end to end by length, with the short ones given a floor so a
+      // dab still reads as a stroke; they overlap the next one a little.
+      let at = 0;
+      const anims = lines.map(({ el, len }) => {
+        const share = (len / total) * ms;
+        const a = el.animate(
+          [
+            { strokeDashoffset: 1, opacity: 1 },
+            { strokeDashoffset: 0, opacity: 1 },
+          ],
+          { delay: at, duration: Math.max(share * 1.35, 140), easing: 'ease-in-out', fill: 'forwards' }
+        );
+        at += share;
+        return a;
+      });
+      pen.removeAttribute('display');
+      Promise.all(anims.map((a) => a.finished)).then(
+        () => {
+          // Ink in and pen out in the one frame: overlapped, even briefly,
+          // the two thicken each other and the pod flashes bold.
+          done();
+          pen.setAttribute('display', 'none');
+          anims.forEach((a) => a.cancel());
+        },
+        () => {}
+      );
+    };
 
     const startFades = (svg, panel) => {
+      let drawing = 0;
+      const pods = svg.querySelectorAll('.kcc-pod');
+      const rest = Math.max(1, pods.length / FADE_SHOWN_PODS);
       const still = () =>
         !panel.classList.contains('is-active') ||
         root.classList.contains('is-paused') ||
         root.classList.contains('is-brushing');
 
-      svg.querySelectorAll('.kcc-pod').forEach((pod) => {
+      pods.forEach((pod) => {
+        const ink = pod.querySelector('.kcc-ink');
         let faint = false;
         const turn = () => {
           if (!svg.isConnected) return;
-          // Out of sight, or mid-brush: hold, and look again shortly.
-          if (still()) {
+          // Out of sight, mid-brush, or enough pens going: look again shortly.
+          if (still() || (faint && drawing >= DRAW_LIMIT)) {
             setTimeout(turn, rand(300, 1500));
             return;
           }
-          faint = !faint;
+          if (faint) {
+            drawing++;
+            penIn(pod, () => {
+              drawing--;
+              faint = false;
+              ink.style.transitionDuration = '0s';
+              ink.style.opacity = '1';
+              setTimeout(turn, rand(...FADE_SHOWN) * rest);
+            });
+            return;
+          }
+          faint = true;
           const ms = rand(...FADE_MS);
-          pod.style.transitionDuration = Math.round(ms) + 'ms';
-          pod.style.opacity = faint ? rand(...FADE_LOW).toFixed(2) : '1';
-          setTimeout(turn, ms + rand(...(faint ? FADE_FAINT : FADE_SHOWN)));
+          ink.style.transitionDuration = Math.round(ms) + 'ms';
+          ink.style.opacity = rand(...FADE_LOW).toFixed(2);
+          setTimeout(turn, ms + rand(...FADE_FAINT));
         };
         // All full to begin with, so swapping in the live copy can't be seen.
         // Spread over a whole cycle, or they'd all sink together in waves.
-        setTimeout(turn, rand(200, 10500));
+        setTimeout(turn, rand(200, 10500 * rest));
       });
     };
 
@@ -1766,8 +1828,15 @@
      box, and everything in it is placed and sized in proportion to it (cqi),
      so it scales as one picture. Desktop scatters the benefits between the
      pods; the phone rings the pods round the stacked words. */
-  .ingredient-spotlight__panel--field .kcc-pod {
+  .ingredient-spotlight__panel--field .kcc-ink {
     transition: opacity 2s ease-in-out;
+  }
+
+  /* pathLength is 1 on every stroke, so 1 is the whole line. Unseen until
+     its turn: a round cap would otherwise leave a dot where it starts. */
+  .ingredient-spotlight__panel--field .kcc-pen path {
+    stroke-dasharray: 1 2;
+    opacity: 0;
   }
 
   .ingredient-spotlight__panel.ingredient-spotlight__panel--field {
