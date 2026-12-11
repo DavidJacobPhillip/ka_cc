@@ -424,6 +424,10 @@
     const DRAW_MS = [1700, 2600];
     // Pods being drawn at any one time. Dashes repaint every frame.
     const DRAW_LIMIT = 6;
+    // What the field opens with: this share already faint, this many pens.
+    const DEAL_FAINT = 0.4;
+    const KICK_PENS = 4;
+    const fields = new Map();
 
     const penIn = (pod, done) => {
       const pen = pod.querySelector('.kcc-pen');
@@ -467,37 +471,84 @@
         root.classList.contains('is-paused') ||
         root.classList.contains('is-brushing');
 
-      pods.forEach((pod) => {
+      const states = Array.from(pods).map((pod) => {
+        const st = { faint: false, busy: false, timer: 0 };
         const ink = pod.querySelector('.kcc-ink');
-        let faint = false;
+        const show = (opacity, ms) => {
+          ink.style.transitionDuration = Math.round(ms) + 'ms';
+          ink.style.opacity = opacity;
+        };
         const turn = () => {
           if (!svg.isConnected) return;
           // Out of sight, mid-brush, or enough pens going: look again shortly.
-          if (still() || (faint && drawing >= DRAW_LIMIT)) {
-            setTimeout(turn, rand(300, 1500));
+          if (still() || (st.faint && drawing >= DRAW_LIMIT)) {
+            st.in(rand(300, 1500));
             return;
           }
-          if (faint) {
+          if (st.faint) {
             drawing++;
+            st.busy = true;
             penIn(pod, () => {
               drawing--;
-              faint = false;
-              ink.style.transitionDuration = '0s';
-              ink.style.opacity = '1';
-              setTimeout(turn, rand(...FADE_SHOWN) * rest);
+              st.busy = false;
+              st.faint = false;
+              show('1', 0);
+              st.in(rand(...FADE_SHOWN) * rest);
             });
             return;
           }
-          faint = true;
+          st.faint = true;
           const ms = rand(...FADE_MS);
-          ink.style.transitionDuration = Math.round(ms) + 'ms';
-          ink.style.opacity = rand(...FADE_LOW).toFixed(2);
-          setTimeout(turn, ms + rand(...FADE_FAINT));
+          show(rand(...FADE_LOW).toFixed(2), ms);
+          st.in(ms + rand(...FADE_FAINT));
         };
-        // All full to begin with, so swapping in the live copy can't be seen.
-        // Spread over a whole cycle, or they'd all sink together in waves.
-        setTimeout(turn, rand(200, 10500 * rest));
+        st.in = (ms) => {
+          clearTimeout(st.timer);
+          st.timer = setTimeout(turn, ms);
+        };
+        // Straight to faint or full, no fade.
+        st.set = (faint) => {
+          st.faint = faint;
+          show(faint ? rand(...FADE_LOW).toFixed(2) : '1', 0);
+        };
+        return st;
       });
+
+      // The pen goes to a few faint pods at once, a beat apart.
+      const kick = () => {
+        const ready = shuffle(states.filter((st) => st.faint && !st.busy));
+        ready.slice(0, KICK_PENS).forEach((st, n) => st.in(80 + n * 260));
+      };
+
+      /*
+        Deal the field: a random share of the pods already faint, the rest
+        full, and the first pens going straight away - so it opens in the
+        middle of things rather than sitting whole and still for seconds.
+        Only ever done unseen (first set up, or the spice being opened), as
+        the pods jump to their places.
+      */
+      const deal = () => {
+        const free = shuffle(states.filter((st) => !st.busy));
+        const cut = Math.round(free.length * DEAL_FAINT);
+        free.forEach((st, n) => {
+          st.set(n < cut);
+          st.in(n < cut ? rand(1200, 6500) : rand(600, FADE_SHOWN[1] * rest));
+        });
+        kick();
+      };
+
+      deal();
+      fields.set(panel, { deal });
+
+      // Scrolled into view: start drawing then, not up to a second later.
+      if ('IntersectionObserver' in window) {
+        new IntersectionObserver(
+          (entries) => {
+            if (entries[entries.length - 1].isIntersecting && panel.classList.contains('is-active')) kick();
+          },
+          { threshold: 0.25 }
+        ).observe(panel);
+      }
     };
 
     const drawPanel = async (panel) => {
@@ -671,6 +722,8 @@
         panel.inert = !isActive;
         if (isActive) {
           clearTimeout(sketchTimer);
+          const field = fields.get(panel);
+          if (field) field.deal();
           sketchTimer = setTimeout(() => drawPanel(panel), SKETCH_AFTER_MS);
         }
       });
@@ -849,6 +902,15 @@
     const section = root.querySelector('.ingredient-spotlight__inner') || root;
     let started = false;
     if ('IntersectionObserver' in window) {
+      // The field panel is built well before it's reached, open or not, so
+      // that scrolling to it or clicking it finds it already in motion.
+      const ahead = new IntersectionObserver((entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+        ahead.disconnect();
+        root.querySelectorAll('.ingredient-spotlight__panel--field').forEach((panel) => drawPanel(panel));
+      }, { rootMargin: '1500px' });
+      ahead.observe(section);
+
       new IntersectionObserver((entries) => {
         entries.forEach((entry) => {
           root.classList.toggle('is-paused', !entry.isIntersecting);
@@ -1898,18 +1960,18 @@
 
   @media screen and (min-width: 750px) {
     .ingredient-spotlight__panel.ingredient-spotlight__panel--field {
-      /* 88.2% of the window, the share the mockup gives it, less where the
+      /* 84.2% of the window, the share the mockup gives it, less where the
          ka rail takes a bigger bite of a tablet; set a touch right, for the
          rail again. Capped so it doesn't outgrow a laptop screen. */
-      width: min(88.2vw, 100vw - 7rem, 98rem);
-      aspect-ratio: 2964 / 1163;
-      translate: min(2.6vw, (100vw - 750px) * 0.07, 2.9rem) 0;
+      width: min(84.2vw, 100vw - 7rem, 92rem);
+      aspect-ratio: 2829 / 1239;
+      translate: 0.6vw 0;
     }
 
     .ingredient-spotlight__panel--field .ingredient-spotlight__name {
-      inset-inline-start: 8.25%;
-      inset-block-start: 46.5%;
-      font-size: 3.78cqi;
+      inset-inline-start: 8.6%;
+      inset-block-start: 47.3%;
+      font-size: 3.96cqi;
     }
 
     .ingredient-spotlight__panel--field .ingredient-spotlight__benefits {
@@ -1918,7 +1980,7 @@
       display: block;
       color: var(--kcc-ingredient-selected);
       font-weight: 700;
-      font-size: max(1.82cqi, 0.875rem);
+      font-size: max(1.91cqi, 0.875rem);
       line-height: 1;
     }
 
@@ -1928,20 +1990,20 @@
     }
 
     .ingredient-spotlight__panel--field .ingredient-spotlight__benefits li:nth-child(1) {
-      inset-inline-start: 35.1%;
-      inset-block-start: 9%;
+      inset-inline-start: 36.8%;
+      inset-block-start: 12.1%;
       rotate: -6.6deg;
     }
 
     .ingredient-spotlight__panel--field .ingredient-spotlight__benefits li:nth-child(2) {
-      inset-inline-start: 70.6%;
-      inset-block-start: 18.6%;
+      inset-inline-start: 74%;
+      inset-block-start: 21.1%;
       rotate: 4.2deg;
     }
 
     .ingredient-spotlight__panel--field .ingredient-spotlight__benefits li:nth-child(3) {
-      inset-inline-start: 51.5%;
-      inset-block-start: 74.1%;
+      inset-inline-start: 54%;
+      inset-block-start: 73.2%;
       rotate: 2.6deg;
     }
   }
