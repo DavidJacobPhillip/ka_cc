@@ -308,8 +308,8 @@
           "settings": {
             "name": "Coffee",
             "benefit_1": "natural energy boost",
-            "benefit_2": "rich in antioxidants",
-            "benefit_3": "sourced from small farms",
+            "benefit_2": "better focus",
+            "benefit_3": "improved mood",
             "icon_fallback": "recycle",
             "note": "<p>Not an ingredient in the chai. These beans are for the South Indian filter coffee alone — sourced directly from growers in India.</p>"
           }
