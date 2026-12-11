@@ -69,6 +69,7 @@
           {%- liquid
             assign field = ''
             assign field_art = ''
+            assign field_small = false
             assign spice_key = block.settings.name | handle
             if block.settings.image == blank
               case spice_key
@@ -78,8 +79,10 @@
                   assign field = 'cinnamon'
                 when 'cloves', 'clove'
                   assign field = 'cloves'
+                  assign field_small = true
                 when 'black-pepper', 'pepper'
                   assign field = 'pepper'
+                  assign field_small = true
               endcase
             endif
             if field != ''
@@ -90,6 +93,7 @@
           <div
             class="ingredient-spotlight__panel{% if field_art != blank %} ingredient-spotlight__panel--field ingredient-spotlight__panel--field-{{ field }}{% endif %}{% if block == first_block %} is-active{% endif %}"
             data-spice-panel="{{ forloop.index0 }}"
+            {% if field_small %}data-small-pods{% endif %}
             {% unless block == first_block %}inert{% endunless %}
             {{ block.shopify_attributes }}
           >
@@ -442,10 +446,11 @@
     // ever are, and this many pens.
     const DEAL_FAINT = 0.4;
     const KICK_PENS = 4;
+    const OPENING_PENS = 30;
     let clips = 0;
     const fields = new Map();
 
-    const penIn = (pod, pen, done) => {
+    const penIn = (pod, pen, pace, done) => {
       const inks = pod.querySelectorAll('.kcc-ink path');
       const lines = Array.from(pen.querySelectorAll('[pathLength]')).map((el) => ({ el, len: +el.dataset.l || 1 }));
       // Newer files: each stroke runs wide and is clipped to the line of ink
@@ -464,7 +469,7 @@
         });
       }
       const total = lines.reduce((sum, l) => sum + l.len, 0);
-      const ms = rand(...DRAW_MS) * Math.min(1.4, Math.max(0.45, lines.length / 15));
+      const ms = rand(...DRAW_MS) * Math.min(1.4, Math.max(0.45, lines.length / 15)) * pace;
       // Laid end to end by length, with the short ones given a floor so a
       // dab still reads as a stroke; they overlap the next one a little.
       let at = 0;
@@ -531,7 +536,7 @@
         root.classList.contains('is-brushing');
 
       const states = Array.from(pods).map((pod) => {
-        const st = { faint: false, busy: false, timer: 0 };
+        const st = { faint: false, busy: false, opening: false, timer: 0 };
         const ink = pod.querySelector('.kcc-ink');
         const pen = pod.querySelector('.kcc-pen');
         const load = pen.children.length;
@@ -553,8 +558,10 @@
           // Out of sight, mid-brush, or enough going on (pens, or pods already
           // faint, which a big field's pens can't always keep up with): look
           // again shortly.
+          const opening = st.opening;
+          st.opening = false;
           const enough = st.faint
-            ? drawing >= DRAW_LIMIT
+            ? !opening && drawing >= DRAW_LIMIT
             : states.filter((o) => o.faint).length >= pods.length * DEAL_FAINT;
           if (still() || enough) {
             st.in(rand(300, 1500));
@@ -563,7 +570,7 @@
           if (st.faint) {
             drawing += load;
             st.busy = true;
-            penIn(pod, pen, () => {
+            penIn(pod, pen, opening ? 1.5 : 1, () => {
               drawing -= load;
               st.busy = false;
               st.faint = false;
@@ -589,10 +596,20 @@
         return st;
       });
 
-      // The pen goes to a few faint pods at once, a beat apart.
+      // The pen goes to a few faint pods at once, a beat apart. Small pods
+      // (cloves, peppercorns) need far more of them going before it reads as
+      // drawing: a quarter of the field, all away within a second and over
+      // the usual limit for the moment it takes.
+      const small = panel.hasAttribute('data-small-pods');
       const kick = () => {
         const ready = shuffle(states.filter((st) => st.faint && !st.busy));
-        ready.slice(0, Math.max(KICK_PENS, Math.round(pods.length / 9))).forEach((st, n) => st.in(80 + n * 260));
+        const pens = small
+          ? Math.min(OPENING_PENS, Math.round(pods.length / 4))
+          : Math.max(KICK_PENS, Math.round(pods.length / 9));
+        ready.slice(0, pens).forEach((st, n) => {
+          st.opening = small;
+          st.in(80 + n * (small ? 900 / pens : 260));
+        });
       };
 
       /*
